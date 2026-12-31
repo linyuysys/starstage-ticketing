@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>优惠券秒杀 · 完整流程与技术地图（星幕票务 Plus）</title>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --bg: #f4f2ec;
+    --panel: #ffffff;
+    --ink: #1f2328;
+    --muted: #5c6674;
+    --soft-muted: #8a8f98;
+    --line: #e5e2d8;
+    --line-2: #ebe8df;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page { max-width: 1240px; margin: 0 auto; padding: 28px 24px 72px; }
+
+  /* ---------- Hero ---------- */
+  .hero {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 26px 30px 24px;
+  }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 12px; letter-spacing: .08em; color: #8a6d1f; font-weight: 600;
+  }
+  .eyebrow::before { content: ""; width: 18px; height: 2px; background: #c08a1e; border-radius: 2px; }
+  h1 { font-size: 28px; line-height: 1.3; margin: 10px 0 8px; letter-spacing: -0.01em; font-weight: 650; }
+  .sub { margin: 0; color: var(--muted); max-width: 980px; font-size: 14px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; line-height: 1; padding: 5px 9px; border-radius: 999px;
+    background: #f3f1ea; border: 1px solid #e3e0d5; color: #444c57; white-space: nowrap;
+  }
+  .chip.tech { background: #edf3fb; border-color: #cfe0f4; color: #1c4f8e; font-weight: 500; }
+  .chip.warn { background: #fdf3e3; border-color: #f0d9b3; color: #8a5a10; }
+  .chip.ok { background: #eaf4ea; border-color: #c8e3c8; color: #2f6a2f; }
+  .chip .dotc { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+
+  /* ---------- TOC ---------- */
+  .toc {
+    position: sticky; top: 0; z-index: 20;
+    display: flex; flex-wrap: wrap; gap: 6px;
+    margin: 14px 0 4px; padding: 8px 0;
+    background: rgba(244,242,236,.94);
+    border-bottom: 1px solid transparent;
+  }
+  .toc a {
+    font-size: 12px; padding: 5px 10px; border-radius: 999px;
+    border: 1px solid var(--line); background: #fff; color: #3c4654; text-decoration: none;
+    transition: border-color .15s, color .15s;
+  }
+  .toc a:hover { border-color: #b9b4a5; color: #111; }
+  .toc a b { font-weight: 600; margin-right: 3px; color: #8a6d1f; }
+
+  /* ---------- Panels / headings ---------- */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 20px 22px;
+    margin-top: 16px;
+  }
+  .panel h2 { font-size: 18px; margin: 0 0 4px; font-weight: 650; }
+  .panel .lead { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+  .overview-svg { width: 100%; height: auto; display: block; border-radius: 10px; }
+  .principles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+  .principle {
+    border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px; background: #fbfaf6;
+  }
+  .principle b { display: block; font-size: 13px; margin-bottom: 2px; }
+  .principle span { font-size: 12.5px; color: var(--muted); }
+
+  /* ---------- Stage ---------- */
+  .stage {
+    --accent: #a8741a;
+    --soft: #fbf3e0;
+    --line-acc: #ecd8ac;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    margin-top: 18px;
+    overflow: hidden;
+  }
+  .stage[data-accent="blue"]   { --accent: #1c5aa0; --soft: #eaf2fc; --line-acc: #c6dbf3; }
+  .stage[data-accent="teal"]   { --accent: #0f6e56; --soft: #e5f4ee; --line-acc: #bfe3d7; }
+  .stage[data-accent="purple"] { --accent: #534ab7; --soft: #ecebfb; --line-acc: #cdc9f1; }
+  .stage[data-accent="coral"]  { --accent: #b3452a; --soft: #fbeae3; --line-acc: #f2cbbd; }
+  .stage[data-accent="green"]  { --accent: #3b6d11; --soft: #eaf3dc; --line-acc: #cee0af; }
+  .stage[data-accent="red"]    { --accent: #a32d2d; --soft: #fcebeb; --line-acc: #f2c4c4; }
+  .stage[data-accent="pink"]   { --accent: #993556; --soft: #fbe9ef; --line-acc: #f1cbd8; }
+
+  .stage-head {
+    display: grid; grid-template-columns: 44px 1fr auto; gap: 14px; align-items: start;
+    padding: 18px 22px 15px; background: var(--soft);
+    border-bottom: 1px solid var(--line-acc);
+  }
+  .badge {
+    width: 40px; height: 40px; border-radius: 12px; background: var(--accent); color: #fff;
+    font-size: 18px; font-weight: 650; display: grid; place-items: center;
+  }
+  .stage-head h2 { margin: 0; font-size: 19px; font-weight: 650; line-height: 1.35; }
+  .meta { margin: 3px 0 0; font-size: 12.5px; color: #4f5a68; }
+  .tech-cloud { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 520px; }
+
+  .flow { padding: 16px 22px 6px; }
+  .node { display: grid; grid-template-columns: 26px 1fr; gap: 12px; position: relative; }
+  .node + .node { margin-top: 12px; }
+  .node-rail { position: relative; display: flex; justify-content: center; }
+  .node-rail::before {
+    content: ""; position: absolute; top: 0; bottom: -13px; width: 2px; background: var(--line-acc);
+  }
+  .node:first-child .node-rail::before { top: 22px; }
+  .flow > .node:last-child .node-rail::before { bottom: auto; height: 22px; }
+  .node-dot {
+    width: 12px; height: 12px; border-radius: 50%; background: var(--accent);
+    margin-top: 16px; position: relative; z-index: 1; box-shadow: 0 0 0 3px var(--soft);
+  }
+  .node-body {
+    border: 1px solid var(--line); border-left: 3px solid var(--accent);
+    border-radius: 12px; padding: 12px 14px 11px; background: #fff;
+  }
+  .node-body h3 {
+    margin: 0 0 6px; font-size: 15px; font-weight: 650; line-height: 1.45;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  }
+  .tag {
+    font-size: 11px; font-weight: 500; color: var(--accent); background: var(--soft);
+    border: 1px solid var(--line-acc); padding: 2px 7px; border-radius: 999px; white-space: nowrap;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 2px 0 8px; }
+  .do { margin: 4px 0 0; }
+  .do b { font-weight: 600; }
+  .why {
+    margin-top: 7px; background: #faf9f5; border: 1px dashed #e0ddd2;
+    border-radius: 8px; padding: 8px 10px; color: #3e4856; font-size: 13px;
+  }
+  .why b { color: var(--accent); font-weight: 650; }
+  .out {
+    margin-top: 7px; font-size: 12.5px; color: var(--muted);
+    font-family: var(--mono); line-height: 1.7;
+  }
+  .out b { font-family: var(--sans); color: #3e4856; }
+  .out code, .state code, td code {
+    font-family: var(--mono); font-size: 12px; background: #f5f3ec; border: 1px solid #e9e6dc;
+    border-radius: 5px; padding: 1px 5px; color: #3a2f55;
+  }
+
+  .branch {
+    margin: 12px 0 4px 38px; background: #fdf2ef; border: 1px solid #f2cdc4;
+    border-radius: 10px; padding: 9px 12px; font-size: 13px; color: #8c3522;
+  }
+  .branch b { color: #8c3522; font-weight: 650; }
+  .callout {
+    margin: 12px 0 4px 38px; background: #f7f6f1; border: 1px solid var(--line);
+    border-radius: 10px; padding: 9px 12px; font-size: 13px; color: #3e4856;
+  }
+  .callout b { font-weight: 650; }
+
+  .state {
+    margin: 14px 22px 20px; background: #f8f7f3; border: 1px solid #e9e6dc;
+    border-radius: 12px; padding: 10px 14px; display: grid;
+    grid-template-columns: auto 1fr; gap: 10px; align-items: start; font-size: 13px;
+  }
+  .state .label { font-weight: 650; color: #3e4856; white-space: nowrap; padding-top: 1px; }
+
+  /* ---------- Tables ---------- */
+  .table-wrap {
+    overflow-x: auto; background: #fff; border: 1px solid var(--line);
+    border-radius: 14px; margin-top: 12px;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 9px 11px; border-bottom: 1px solid var(--line-2); text-align: left; vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  th { background: #f7f5ef; font-weight: 650; color: #3e4856; font-size: 12.5px; white-space: nowrap; }
+  td:first-child { font-weight: 600; white-space: nowrap; }
+  td.wrap { white-space: normal; font-weight: 400; }
+
+  /* ---------- Components ---------- */
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-top: 12px; }
+  .comp { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 13px 15px; }
+  .comp h3 { margin: 0 0 2px; font-size: 15px; font-weight: 650; display: flex; align-items: center; gap: 7px; }
+  .comp .role { display: block; font-size: 11.5px; color: var(--soft-muted); margin-bottom: 6px; }
+  .comp p { margin: 0; color: #4a5563; font-size: 13px; }
+  .swatch { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+
+  /* ---------- Notes ---------- */
+  .notes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .note-card { border: 1px solid var(--line); border-radius: 14px; padding: 13px 16px; background: #fff; }
+  .note-card h3 { margin: 0 0 8px; font-size: 14.5px; font-weight: 650; display: flex; align-items: center; gap: 7px; }
+  .note-card ul { margin: 0; padding-left: 18px; color: #3e4856; font-size: 13px; }
+  .note-card li { margin-bottom: 6px; }
+  .note-card li:last-child { margin-bottom: 0; }
+  .note-card.warn { background: #fffaf2; border-color: #f0dcbc; }
+
+  footer { margin-top: 22px; color: var(--soft-muted); font-size: 12px; text-align: center; }
+
+  @media (max-width: 860px) {
+    .page { padding: 16px 12px 48px; }
+    .stage-head { grid-template-columns: 40px 1fr; }
+    .tech-cloud { grid-column: 1 / -1; justify-content: flex-start; max-width: none; }
+    .principles, .notes { grid-template-columns: 1fr; }
+    h1 { font-size: 23px; }
+  }
+  @media print {
+    .toc { display: none; }
+    body { background: #fff; }
+    .stage, .panel, .hero { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <div class="eyebrow">星幕票务 Plus · 秒杀全链路</div>
+    <h1>优惠券秒杀：一张完整的流程图与技术地图</h1>
+    <p class="sub">从运营发券到用户抢购、后台落库、失败兜底、取消回流，共 <b>8 个阶段</b>。每个节点标注：<b>用了什么技术</b>、<b>为什么用</b>、<b>做完之后数据变成什么样</b>。读完能回答一件事：这一秒发生了什么、在哪个组件、靠什么保证不乱。</p>
+    <div class="legend">
+      <span class="chip"><span class="dotc" style="background:#a8741a"></span>0 活动准备</span>
+      <span class="chip"><span class="dotc" style="background:#1c5aa0"></span>1 入口防护</span>
+      <span class="chip"><span class="dotc" style="background:#0f6e56"></span>2 查券与资格</span>
+      <span class="chip"><span class="dotc" style="background:#534ab7"></span>3 原子扣减</span>
+      <span class="chip"><span class="dotc" style="background:#b3452a"></span>4 Kafka 投递</span>
+      <span class="chip"><span class="dotc" style="background:#3b6d11"></span>5 异步落库</span>
+      <span class="chip"><span class="dotc" style="background:#2f6fa8"></span>6 查询结果</span>
+      <span class="chip"><span class="dotc" style="background:#a32d2d"></span>兜底 回滚与对账</span>
+      <span class="chip"><span class="dotc" style="background:#993556"></span>7 售后与回流</span>
+      <span class="chip tech">蓝色小标签 = 技术</span>
+      <span class="chip ok">虚线灰框 = 为什么这么设计</span>
+      <span class="chip warn">红色框 = 失败 / 异常分支</span>
+    </div>
+  </header>
+
+  <!-- ============ TOC ============ -->
+  <nav class="toc">
+    <a href="#overview"><b>总览</b>整体链路</a>
+    <a href="#s0"><b>0</b>活动准备</a>
+    <a href="#s1"><b>1</b>入口防护</a>
+    <a href="#s2"><b>2</b>查券与资格</a>
+    <a href="#s3"><b>3</b>原子扣减</a>
+    <a href="#s4"><b>4</b>Kafka 投递</a>
+    <a href="#s5"><b>5</b>异步落库</a>
+    <a href="#s6"><b>6</b>查询结果</a>
+    <a href="#sFallback"><b>兜</b>回滚与对账</a>
+    <a href="#s7"><b>7</b>售后与回流</a>
+    <a href="#components">组件清单</a>
+    <a href="#failures">故障总览</a>
+    <a href="#reality">文档 vs 实际</a>
+  </nav>
+
+  <!-- ============ OVERVIEW SVG ============ -->
+  <section class="panel" id="overview">
+    <h2>整体链路一图看懂</h2>
+    <p class="lead">上面一行是用户视角的一次“抢购”在系统里的完整旅程；每个方框下方写的是这一站主要依赖的组件。</p>
+    <svg class="overview-svg" viewBox="0 0 1240 168" role="img" aria-label="秒杀全链路总览：发券预热、入口防护、查券与资格、Redis 原子扣减、Kafka 投递、异步落库、查询结果、售后与回流">
+      <title>秒杀全链路总览</title>
+      <defs>
+        <marker id="ov-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M2 1L8 5L2 9" fill="none" stroke="#9aa2ad" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </marker>
+      </defs>
+
+      <!-- phase brackets -->
+      <g font-family="-apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11.5" fill="#8a8f98">
+        <line x1="22" y1="22" x2="154" y2="22" stroke="#d9d5c9" stroke-width="1"/>
+        <text x="88" y="16" text-anchor="middle">活动前</text>
+        <line x1="174" y1="22" x2="914" y2="22" stroke="#d9d5c9" stroke-width="1"/>
+        <text x="544" y="16" text-anchor="middle">用户点击“抢”之后 · 同步链路（毫秒级）</text>
+        <line x1="934" y1="22" x2="1066" y2="22" stroke="#d9d5c9" stroke-width="1"/>
+        <text x="1000" y="16" text-anchor="middle">后台异步</text>
+        <line x1="1086" y1="22" x2="1218" y2="22" stroke="#d9d5c9" stroke-width="1"/>
+        <text x="1152" y="16" text-anchor="middle">售后 / 运营</text>
+      </g>
+
+      <!-- boxes -->
+      <g font-family="-apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+        <!-- 0 -->
+        <g>
+          <rect x="22" y="34" width="132" height="84" rx="11" fill="#fbf3e0" stroke="#d9b05a" stroke-width="1"/>
+          <text x="88" y="58" text-anchor="middle" font-size="13.5" font-weight="600" fill="#3a2c05">0 发券预热</text>
+          <text x="88" y="79" text-anchor="middle" font-size="11" fill="#6b5a2e">MySQL · Redis</text>
+          <text x="88" y="96" text-anchor="middle" font-size="11" fill="#6b5a2e">布隆 · 延迟队列</text>
+        </g>
+        <line x1="156" y1="76" x2="171" y2="76" stroke="#9aa2ad" stroke-width="1.6" marker-end="url(#ov-arrow)"/>
+        <!-- 1 -->
+        <g>
+          <rect x="174" y="34" width="132" height="84" rx="11" fill="#eaf2fc" stroke="#8fb8e4" stroke-width="1"/>
+          <text x="240" y="58" text-anchor="middle" font-size="13.5" font-weight="600" fill="#0e2f57">1 入口防护</text>
+          <text x="240" y="79" text-anchor="middle" font-size="11" fill="#3a5d86">限流 Lua · 令牌</text>
+          <text x="240" y="96" text-anchor="middle" font-size="11" fill="#3a5d86">Redis（共享计数）</text>
+        </g>
+        <line x1="308" y1="76" x2="323" y2="76" stroke="#9aa2ad" stroke-width="1.6" marker-end="url(#ov-arrow)"/>
+        <!-- 2 -->
+        <g>
+          <rect x="326" y="34" width="132" height="84" rx="11" fill="#e5f4ee" stroke="#7fbfa9" stroke-width="1"/>
+          <text x="392" y="58" text-anchor="middle" font-size="13.5" font-weight="600" fill="#07362b">2 查券与资格</text>
+          <text x="392" y="79" text-anchor="middle" font-size="11" fill="#386355">Caffeine · Redis</text>
+          <text x="392" y="96" text-anchor="middle" font-size="11" fill="#386355">布隆 · 读写锁</text>
+        </g>
+        <line x1="460" y1="76" x2="475" y2="76" stroke="#9aa2ad" stroke-width="1.6" marker-end="url(#ov-arrow)"/>
+        <!-- 3 -->
+        <g>
+          <rect x="478" y="34" width="132" height="84" rx="11" fill="#ecebfb" stroke="#a6a0e6" stroke-width="1"/>
+          <text x="544" y="58" text-anchor="middle" font-size="13.5" font-weight="600" fill="#211c5e">3 原子扣减</text>
+          <text x="544" y="79" text-anchor="middle" font-size="11" fill="#4c468f">Redis Lua · 雪花 ID</text>
+          <text x="544" y="96" text-anchor="middle" font-size="11" fill="#4c468f">库存 · 已购 · 流水</text>
+        </g>
+        <line x1="612" y1="76" x2="627" y2="76" stroke="#9aa2ad" stroke-width="1.6" marker-end="url(#ov-arrow)"/>
+        <!-- 4 -->
+        <g>
+          <rect x="630" y="34" width="132" height="84" rx="11" fill="#fbeae3" stroke="#df9b82" stroke-width="1"/>
+          <text x="696" y="58" text-anchor="middle" font-size="13.5" font-weight="600" fill="#4a1b0c">4 Kafka 投递</text>
+          <text x="696" y="79" text-anchor="middle" font-size="11" fill="#7d4a38">acks=all · 重试</text>
+          <text x="696" y="96" text-anchor="middle" font-size="11" fill="#7d4a38">uuid · 写入时间</text>
+        </g>
+        <line x1="764" y1="76" x2="779" y2="76" stroke="#9aa2ad" stroke-width="1.6" marker-end="url(#ov-arrow)"/>
+        <!-- 5 -->
+        <g>
+          <rect x="782" y="34" width="132" height="84" rx="11" fill="#eaf3dc" stroke="#9dbd72" stroke-width="1"/>
+          <text x="848" y="58" text-anchor="middle" font-size="13.5" font-weight="600" fill="#1b3606">5 异步落库</text>
+          <text x="848" y="79" text-anchor="middle" font-size="11" fill="#48622c">幂等锁 · 本地事务</text>
+          <text x="848" y="96" text-anchor="middle" font-size="11" fill="#48622c">MySQL 分库分表</text>
+        </g>
+        <line x1="916" y1="76" x2="931" y2="76" stroke="#9aa2ad" stroke-width="1.6" marker-end="url(#ov-arrow)"/>
+        <!-- 6 -->
+        <g>
+          <rect x="934" y="34" width="132" height="84" rx="11" fill="#eaf2fc" stroke="#8fb8e4" stroke-width="1"/>
+          <text x="1000" y="58" text-anchor="middle" font-size="13.5" font-weight="600" fill="#0e2f57">6 查询结果</text>
+          <text x="1000" y="79" text-anchor="middle" font-size="11" fill="#3a5d86">订单缓存 60s</text>
+          <text x="1000" y="96" text-anchor="middle" font-size="11" fill="#3a5d86">订单路由表</text>
+        </g>
+        <line x1="1068" y1="76" x2="1083" y2="76" stroke="#9aa2ad" stroke-width="1.6" stroke-dasharray="4 4" marker-end="url(#ov-arrow)"/>
+        <!-- 7 -->
+        <g>
+          <rect x="1086" y="34" width="132" height="84" rx="11" fill="#fbe9ef" stroke="#d79bb0" stroke-width="1"/>
+          <text x="1152" y="58" text-anchor="middle" font-size="13.5" font-weight="600" fill="#4b1528">7 售后 / 回流</text>
+          <text x="1152" y="79" text-anchor="middle" font-size="11" fill="#7a4457">取消 · 订阅 ZSET</text>
+          <text x="1152" y="96" text-anchor="middle" font-size="11" fill="#7a4457">延迟队列提醒</text>
+        </g>
+      </g>
+
+      <!-- bottom notes -->
+      <g font-family="-apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11.5">
+        <rect x="22" y="134" width="380" height="24" rx="7" fill="#fcebeb" stroke="#f2c4c4"/>
+        <text x="34" y="150" fill="#8c2f2f">兜底（手动触发）：对账任务比对 Redis 流水 ↔ DB 对账日志，双向修复</text>
+        <rect x="414" y="134" width="400" height="24" rx="7" fill="#f7f6f1" stroke="#e5e2d8"/>
+        <text x="426" y="150" fill="#4a5563">回滚失败：退避重试 3 次 → 失败表 + 告警（去重） + Micrometer 指标</text>
+        <rect x="826" y="134" width="392" height="24" rx="7" fill="#f7f6f1" stroke="#e5e2d8"/>
+        <text x="838" y="150" fill="#4a5563">Kafka 超 10s 的消息：直接丢弃 + 回滚 Redis + 记超时对账日志</text>
+      </g>
+    </svg>
+
+    <div class="principles">
+      <div class="principle"><b>① Redis 负责“定资格”</b><span>库存、已购、流水、令牌、限流计数都放在共享的 Redis 里，用 Lua 一口气判断并扣减，靠单线程保证原子，不用锁。</span></div>
+      <div class="principle"><b>② Kafka 负责“削峰与缓冲”</b><span>接口只拿到订单号就返回；写库由消费者按数据库能承受的速度慢慢做，代价是短暂不一致，所以有回滚与幂等。</span></div>
+      <div class="principle"><b>③ 对账负责“最终对得上”</b><span>每一步都有流水/对账日志作凭证；Redis 与 MySQL 不一致时以数据库为准，删副本重载、补流水、清孤儿。</span></div>
+    </div>
+  </section>
+
+  <!-- ============ STAGE 0 ============ -->
+  <section class="stage" id="s0" data-accent="amber">
+    <div class="stage-head">
+      <div class="badge">0</div>
+      <div>
+        <h2>活动准备 · 发券与预热</h2>
+        <p class="meta">时间：活动前一天 · 运营点“发布” · 用户尚未到场 · 目标：把开抢那一秒要用的东西全部提前就位</p>
+      </div>
+      <div class="tech-cloud">
+        <span class="chip tech">MySQL + ShardingSphere</span>
+        <span class="chip tech">Redis</span>
+        <span class="chip tech">Redisson 布隆过滤器</span>
+        <span class="chip tech">Redisson 延迟队列</span>
+      </div>
+    </div>
+    <div class="flow">
+
+      <article class="node">
+        <div class="node-rail"><span class="node-dot"></span></div>
+        <div class="node-body">
+          <h3>生成券号，写两份档案（通用券 + 秒杀扩展）<span class="tag">持久化</span></h3>
+          <div class="chips">
+            <span class="chip tech">券号 = 现有最大 id + 1（程序生成）</span>
+            <span class="chip tech">ShardingSphere：券表按 id 2 库 × 2 表</span>
+            <span class="chip tech">tb_voucher + tb_seckill_voucher</span>
+          </div>
+          <p class="do"><b>做了什么：</b>写一张通用券（店铺、标题、价格、类型、状态），再写一张秒杀扩展（当前库存 100、初始库存 100、起止时间、allowedLevels / minLevel 会员门槛）。</p>
+          <div class="why"><b>为什么：</b>① 宽表竖拆——普通满减券不需要秒杀字段；② 分片后各表自增会撞号，所以统一由程序算“最大券号 + 1”；③ 同时存“初始库存”和“当前库存”，以后运营改初始库存就能算出“补了多少张”的差额。</div>
+          <div class="out"><b>产出：</b>DB 中多了一条券（<code>voucher_id = 3</code>），但此刻还没有任何缓存、没有名单。</div>
+        </div>
+      </article>
+
+      <article class="node">
+        <div class="node-rail"><span class="node-dot"></span></div>
+        <div class="node-body">
+          <h3>券号登记进布隆过滤器<span class="tag">防穿透</span></h3>
+          <div class="chips">
+            <span class="chip tech">Redisson RBloomFilter（配置声明 → 自动注册 Bean → 工厂取用）</span>
+            <span class="chip tech">voucher：10 万容量 / 1% 误判</span>
+            <span class="chip tech">启动时 BloomFilterDataInit 全量灌库</span>
+          </div>
+          <p class="do"><b>做了什么：</b>把 <code>voucher_id</code> add 进“券号名单”；名单存在 Redis 里，所有实例共享。店铺号另有一份（5 万容量 / 1%）。</p>
+          <div class="why"><b>为什么：</b>布隆说“不存在”100% 准确、极省内存：以后假券号在缓存没命中后会先被它拦掉，既不查库也不污染缓存。启动时从 DB 全量灌一遍，是防 Redis 清空后“把真券误判为不存在”的灾难。</div>
+          <div class="out"><b>产出：</b>布隆位数组里涂黑了 3 号券对应的几个格子（名字带环境前缀：<code>starstage-voucher-id-bloom</code>）。</div>
+        </div>
+      </article>
+
+      <article class="node">
+        <div class="node-rail"><span class="node-dot"></span></div>
+        <div class="node-body">
+          <h3>预热 Redis：库存与券详情分开存<span class="tag">热点预热</span></h3>
+          <div class="chips">
+            <span class="chip tech">Redis String：<code>seckill:stock:{3}</code> = 100</span>
+            <span class="chip tech">Redis：<code>seckill:voucher:{3}</code> = 详情（库存字段置空）</span>
+            <span class="chip tech">Key 带 <code>{voucherId}</code> 哈希标签</span>
+            <span class="chip tech">TTL = 活动结束 + 1 天（至少 1 秒）</span>
+          </div>
+          <p class="do"><b>做了什么：</b>把库存数字和券详情分别写进 Redis，到活动结束自动过期；券详情写入前特意把库存字段清空。</p>
+          <div class="why"><b>为什么：</b>① 到点几千请求同时来，提前放好避免“缓存击穿”；② 库存是毫秒级变化的热数据、详情是发布后不变的冷数据，放一起会互相矛盾（详情写着 30、实际已扣到 0）；③ 哈希标签让同一张券的库存、已购、流水落在 Redis 集群同一槽位，Lua 才能一次操作三个 Key；④ 必须放共享 Redis，不能放各台机器内存（十台各记 100 会卖出 1000）。</div>
+          <div class="out"><b>产出：</b>Redis 里 <code>stock=100</code>、券详情就位；DB 仍是 100。</div>
+        </div>
+      </article>
+
+      <article class="node">
+        <div class="node-rail"><span class="node-dot"></span></div>
+        <div class="node-body">
+          <h3>预约“开抢前 2 分钟提醒”<span class="tag">定时任务</span></h3>
+          <div class="chips">
+            <span class="chip tech">Redisson RDelayedQueue（5 个分片，topic-0..4）</span>
+            <span class="chip tech">线程池消费：核心 4 线程 / 队列 256</span>
+            <span class="chip tech">提前量默认 120 秒（可配）</span>
+          </div>
+          <p class="do"><b>做了什么：</b>算 <code>（开始时间 − 现在）− 120 秒</code> 作为延迟秒数，把“提醒 3 号券”丢进延迟队列；不足 2 分钟或已开始就不预约。</p>
+          <div class="why"><b>为什么：</b>到点执行不用每秒扫库空转；延迟队列数据在 Redis 里，重启不丢、多实例共享，同一条消息只会被一个实例取到；分片避免所有人抢同一个队列。提醒这种非核心动作丢一次可接受，所以没做 Kafka 那种强确认。</div>
+          <div class="out"><b>产出：</b>延迟队列里多了一条将在 11:58 出队的消息。</div>
+        </div>
+      </article>
+
+    </div>
+    <div class="state">
+      <span class="label">阶段 0 结束</span>
+      <span><code>DB：券 + 秒杀券（库存 100）</code> <code>Redis：stock=100</code> <code>Redis：券详情（无库存）</code> <code>布隆：3 号券已登记</code> <code>延迟队列：11:58 提醒</code> —— 小明还没来，没有入场号，也没有订单号。</span>
+    </div>
+  </section>
+
+  <!-- ============ STAGE 1 ============ -->
+  <section class="stage" id="s1" data-accent="blue">
+    <div class="stage-head">
+      <div class="badge">1</div>
+      <div>
+        <h2>入口防护 · 限流与一次性入场号</h2>
+        <p class="meta">时间：12:00:00 用户点“抢” · 前端自动发两个请求 · 目标：把太频繁的、没资格的挡在扣库存之前</p>
+      </div>
+      <div class="tech-cloud">
+        <span class="chip tech">Redis + Lua 限流（令牌桶 / 滑动窗口）</span>
+        <span class="chip tech">一次性访问令牌</span>
+        <span class="chip tech">Vue3 前端</span>
+        <span class="chip tech">Spring Boot 拦截器 / Controller</span>
+      </div>
+    </div>
+    <div class="flow">
+
+      <article class="node">
+        <div class="node-rail"><span class="node-dot"></span></div>
+        <div class="node-body">
+          <h3>前端：一次点击，内部拆成“领号 → 抢购 → 轮询结果”<span class="tag">体验层</span></h3>
+          <div class="chips">
+            <span class="chip tech">Vue3 + axios</span>
+            <span class="chip tech">全屏“确认订单中”遮罩防连点</span>
+            <span class="chip tech">本地预检：登录 / 活动时间 / 库存 / 已购</span>
+            <span class="chip tech">0.8s 轮询查结果，最多等 11s</span>
+          </div>
+          <p class="do"><b>做了什么：</b>用户只看到点了一下；前端在背后先调 <code>GET /voucher-order/seckill/token/{id}</code> 领号，再带 <code>accessToken</code> 调 <code>POST /voucher-order/seckill/{id}</code> 抢购，拿到订单号后开始轮询“订单落库了吗”。</p>
+          <div class="why"><b>为什么：</b>前端只做体验优化（置灰防抖、超前提示），不能当安全边界——直接调接口就能绕过；真正限流与资格在后端。遮罩让一次点击不会变成两次请求。</div>
+          <div class="out"><b>产出：</b>无后端状态；用户看到“抢购中…”。</div>
+        </div>
+      </article>
+
+      <article class="node">
+        <div class="node-rail"><span class="node-dot"></span></div>
+        <div class="node-body">
+          <h3>请求 ①：领入场号，先过限流<span class="tag">频率闸门</span></h3>
+          <div class="chips">
+            <span class="chip tech">Redis + Lua：令牌桶（默认）或滑动窗口（开关切换）</span>
+            <span class="chip tech">IP 维度：5 秒 3 次</span>
+            <span class="chip tech">用户维度：60 秒 5 次</span>
+            <span class="chip tech">白名单直接放行；违规封禁（默认关）</span>
+            <span class="chip tech">Key：<code>seckill:limit:ip/user:tb:{券号}:xxx</code></span>
+          </div>
+          <p class="do"><b>做了什么：</b>先查 IP 桶，再查用户桶（IP 超了就直接拒）；通过后用 <code>SET NX</code> 写一个随机 UUID 作为令牌，TTL 30 秒。同一用户同一张券 30 秒内重复领，返回原来那张；默认领号和抢购共用同一组计数键，所以一次点击会消耗 2 个额度。</p>
+          <div class="why"><b>为什么：</b>① 计数必须放 Redis——同一个用户的请求会被负载均衡分到不同服务器，各机内存各自数会变成 N 倍放行；② “看余量 + 扣令牌”必须一口气完成，否则两个请求同时看到最后 1 个会都放行，所以用 Lua；③ 令牌桶匀速补令牌，避免“固定窗口到点清零”造成的两秒内双倍放行；④ 令牌 30 秒正好覆盖“点准备到点抢”的窗口，太长会被囤或泄露。</div>
+          <div class="out"><b>产出：</b>Redis 写入 <code>seckill:access:token:{3}:{userId}</code> = 随机串，TTL 30s；限流计数 +1。</div>
+        </div>
+      </article>
+
+      <article class="node">
+        <div class="node-rail"><span class="node-dot"></span></div>
+        <div class="node-body">
+          <h3>请求 ②：抢购鉴权 —— 再限流 + 原子校验并作废令牌<span class="tag">资格闸门</span></h3>
+          <div class="chips">
+            <span class="chip tech">同一限流器（抢购场景可单独配阈值）</span>
+            <span class="chip tech">Lua 脚本：取出 → 比对 → 对得上就删</span>
+            <span class="chip tech">令牌绑定 = Redis key 名含“券号 + 用户号”</span>
+          </div>
+          <p class="do"><b>做了什么：</b>抢购接口也先限流；再原子地核对令牌是否属于当前用户和这张券、是否还没用过；对得上立刻删除（一张令牌只能用一次）。</p>
+          <div class="why"><b>为什么：</b>① 这两个接口都能被单独调（有人可以绕过领号直接刷抢购、或狂刷领号），所以各自守门；② “取、比、删”必须原子，防止同一个令牌并发用两次；③ 令牌里的随机串本身不含信息，绑定全靠“券号 + 用户号拼在 key 里”，别人的令牌或换一张券都对不上；④ 它只证明“有资格来排队”，不判断活动开没开、有没有库存——那是后面的事。</div>
+          <div class="out"><b>产出：</b>令牌已删；限流计数再 +1；通过后才进入阶段 2。</div>
+        </div>
+      </article>
+
+      <div class="branch"><b>失败分支：</b>限流超限 → “请求过于频繁 / 操作过于频繁，请稍后再试”；令牌不对、过期、已用 → “令牌校验失败或令牌已失效”。到此结束：没查券、没碰库存、没发消息。</div>
+    </div>
+    <div class="state">
+      <span class="label">阶段 1 结束</span>
+      <span><code>Redis 库存：仍是 100</code> <code>小明令牌：已作废</code> <code>小明手里：没有订单号</code> —— 只是拿到了“可以进入下一步”的资格。</span>
+    </div>
+  </section>
+
+  <!-- ============ STAGE 2 ============ -->
+  <section class="stage" id="s2" data-accent="teal">
+    <div class="stage-head">
+      <div class="badge">2</div>
+      <div>
+        <h2>查券与资格确认 · 五层缓存 + 两把锁</h2>
+        <p class="meta">时间：抢购请求通过入口之后、扣库存之前 · 目标：拿到券详情、确认库存副本在位、确认会员等级够 · 全是“读”，不扣库存</p>
+      </div>
+      <div class="tech-cloud">
+        <span class="chip tech">Caffeine 本地缓存 L1</span>
+        <span class="chip tech">Redis 券详情 L2</span>
+        <span class="chip tech">布隆过滤器</span>
+        <span class="chip tech">空值缓存</span>
+        <span class="chip tech">Redisson 读写锁 / 重入锁</span>
+      </div>
+    </div>
+    <div class="flow">
+
+      <article class="node">
+        <div class="node-rail"><span class="node-dot"></span></div>
+        <div class="node-body">
+          <h3>查券详情：按“最快最便宜 → 最慢最贵”的顺序问五层<span class="tag">防穿透 + 防击穿</span></h3>
+          <div class="chips">
+            <span class="chip tech">① Caffeine 本地缓存（每机一份，最多 1 万，到活动结束过期）</span>
+            <span class="chip tech">② Redis 券详情</span>
+            <span class="chip tech">③ 布隆 contains</span>
+            <span class="chip tech">④ 空值缓存（2 分钟）</span>
+            <span class="chip tech">⑤ Redisson 读锁（券号）+ 重入锁 + 双重检查 → DB</span>
+          </div>
+          <p class="do"><b>做了什么：</b>本地命中直接返回；否则查 Redis 并回填本地；Redis 也没有才问布隆（说“肯定没有”直接拒）；布隆说“可能有”再看空值标记；都没有就加锁回源数据库，查到后回填 Redis 和本地，查不到写 2 分钟空值标记。</p>
+          <div class="why"><b>为什么：</b>① 本地缓存挡住绝大多数读，省一次网络往返，不占 Redis 热 key；② 布隆不放在最前面，因为它也存在 Redis、同样走网络，正常请求在 L1/L2 就命中了，放后面才拦“准备冲数据库”的那批；③ 布隆有 1% 误判且不能删，所以还要空值缓存兜“确认过不存在”的；④ 回源前加锁 + 双重检查，热券缓存失效瞬间只放一个线程查库，防缓存击穿；⑤ 外层读锁和“改券 / 改库存 / 清缓存”的写锁配对，防止读者读到旧价后写回、把运营刚改的结果盖掉；⑥ 读到的详情要把库存字段清空——库存有自己单独的卡片，详情里放库存会过时误导。</div>
+          <div class="out"><b>产出：</b>拿到完整券详情（起止时间、状态、店铺、会员门槛、allowedLevels）。</div>
+        </div>
+      </article>
+
+      <article class="node">
+        <div class="node-rail"><span class="node-dot"></span></div>
+        <div class="node-body">
+          <h3>确认库存卡片在位（只读不扣）<span class="tag">副本恢复</span></h3>
+          <div class="chips">
+            <span class="chip tech">Redis exists：<code>seckill:stock:{3}</code></span>
+            <span class="chip tech">不在时：读锁 + Redisson 重入锁 + 双重检查 → 查 DB 当前库存回填</span>
+          </div>
+          <p class="do"><b>做了什么：</b>Redis 里库存卡片在就直接用；不在（被清过或过期）就加锁从数据库读 stock 写回 Redis。</p>
+          <div class="why"><b>为什么：</b>回滚或对账会“删掉库存副本”，下次请求必须能自动从数据库重载；这一步只读不扣，防止 Redis 库存副本缺失导致 Lua 报“库存不存在”。</div>
+          <div class="out"><b>产出：</b>Redis 库存卡片在位（值仍为 100）。</div>
+        </div>
+      </article>
+
+      <article class="node">
+        <div class="node-rail"><span class="node-dot"></span></div>
+        <div class="node-body">
+          <h3>校验会员等级<span class="tag">资格规则</span></h3>
+          <div class="chips">
+            <span class="chip tech">allowedLevels / minLevel 规则</span>
+            <span class="chip tech">用户信息缓存（Redis）+ 用户读锁（按用户号）</span>
+            <span class="chip tech">与“改会员等级”的写锁互斥</span>
+          </div>
+          <p class="do"><b>做了什么：</b>券设了“允许的会员等级”或“最低会员等级”时，查用户等级比对；不满足或用户不存在直接拒绝“当前会员级别不满足参与条件”。没设门槛就跳过。</p>
+          <div class="why"><b>为什么：</b>把会员门槛前置到扣减之前，不满足的请求连 Lua 都不进；用户信息也走“缓存 + 读写锁”，读等级时不会撞上“某人等级正被改到一半”。</div>
+          <div class="out"><b>产出：</b>小明等级校验通过（或在此被拒）。</div>
+        </div>
+      </article>
+
+      <div class="callout"><b>性能注记：</b>查券方法最外层套了读锁，所以哪怕本地缓存直接命中，也会经历一次“拿读锁 → 放读锁”的 Redis 交互。读锁之间不互斥、不会让抢购请求互相排队，这是用一次轻量交互换“改券与读缓存重建永不撞车”的简单保证。</div>
+    </div>
+    <div class="state">
+      <span class="label">阶段 2 结束</span>
+      <span><code>券详情：已确认</code> <code>Redis 库存：100（在位）</code> <code>会员资格：通过</code> —— 库存一张没扣，小明还没有订单号。</span>
+    </div>
+  </section>
+
+  <!-- ============ STAGE 3 ============ -->
+  <section class="stage" id="s3" data-accent="purple">
+    <div class="stage-head">
+      <div class="badge">3</div>
+      <div>
+        <h2>当场裁决 · Redis Lua 原子扣减</h2>
+        <p class="meta">时间：同一请求内紧接着发生 · 只动 Redis，不动数据库 · 目标：防超卖 + 防一人多单，一次性扣减并留凭证</p>
+      </div>
+      <div class="tech-cloud">
+        <span class="chip tech">雪花 ID</span>
+        <span class="chip tech">Redis + Lua</span>
+        <span class="chip tech">Hash Tag 同槽位</span>
+        <span class="chip tech">结果码 + 业务异常</span>
+      </div>
+    </div>
+    <div class="flow">
+
+      <article class="node">
+        <div class="node-rail"><span class="node-dot"></span></div>
+        <div class="node-body">
+          <h3>生成两个雪花编号：订单号 + 流水号<span class="tag">全局唯一 ID</span></h3>
+          <div class="chips">
+            <span class="chip tech">雪花：时间戳 41 位 + 机房 5 位 + 机器 5 位 + 同毫秒序号 12 位</span>
+            <span class="chip tech">机器号由 Redis Lua 统一分配（1024 个组合）</span>
+            <span class="chip tech">时钟回拨 ≤5ms 等待、&gt;5ms 抛错</span>
+          </div>
+          <p class="do"><b>做了什么：</b><code>orderId</code> 给正式订单和查结果用；<code>traceId</code> 给这笔操作留痕用——同一张订单可能经历“扣减 → 回滚 → 再扣”，每次操作有自己的流水号。</p>
+          <div class="why"><b>为什么：</b>分库分表后数据库自增会撞号；UUID 无序、索引差；每次发号问 Redis 太慢。雪花在本地内存拼数字，不访问数据库，趋势递增对索引友好。</div>
+          <div class="out"><b>产出：</b>两个 19 位左右的长数字。</div>
+        </div>
+      </article>
+
+      <article class="node">
+        <div class="node-rail"><span class="node-dot"></span></div>
+        <div class="node-body">
+          <h3>执行 Lua 脚本：一次原子完成“判断 + 扣减 + 记录”<span class="tag">核心</span></h3>
+          <div class="chips">
+            <span class="chip tech">Redis Lua（单线程原子执行）</span>
+            <span class="chip tech">3 个 Key：库存 String / 已购 Set / 流水 Hash</span>
+            <span class="chip tech">Key 都带 <code>{voucherId}</code> 哈希标签</span>
+            <span class="chip tech">Redis TIME 取当前时间</span>
+          </div>
+          <p class="do"><b>脚本里的判断顺序：</b>Redis 时钟是否在活动时间内 → 券状态（2 下架 / 3 过期）→ 库存 key 存在且 &gt; 0 → 已购集合里有没有小明 → 全过才执行 <b>库存 −1、SADD 已购、HSET 一条扣减流水（logType、ts、orderId、traceId、beforeQty、changeQty、afterQty）、设置流水 TTL</b> → 返回结果码和扣前/扣后数量。</p>
+          <div class="why"><b>为什么：</b>① Redis 执行脚本时一口气跑完，中间不会被插队，所以“看库存、判断、减 1”不会出现两个线程都看到 1 而扣成 −1——用 Lua 代替分布式锁，省了加锁解锁和锁过期问题；② 用 Redis 的时钟，避免多台服务器时间有偏差；③ 哈希标签保证三个 Key 在集群同一槽位，一次脚本才能操作它们；④ 不是数据库扣不动，而是数据库扛不住几千并发，这一步先快速筛出谁有资格。</div>
+          <div class="out"><b>产出 Lua 内部状态：</b><code>stock: 100 → 99</code> <code>已购集合：+ 小明</code> <code>流水 Hash：+1 条</code>；返回成功。</div>
+        </div>
+      </article>
+
+      <div class="branch"><b>Lua 拒绝分支（全部原样不扣）：</b>10002 秒杀未开始 · 10003 秒杀已结束 · 10011 优惠券已下架 · 10012 优惠券已过期 · 10004 库存不存在 · 10005 库存不足 · 10006 秒杀券已领取 —— 抛出业务异常，<code>WebExceptionAdvice</code> 转成 <code>Result.fail</code> 返回前端。</div>
+
+    </div>
+    <div class="state">
+      <span class="label">阶段 3 结束</span>
+      <span><code>Redis 库存：100 → 99</code> <code>Redis 已购：+ 小明</code> <code>Redis 流水：+1 条扣减</code> <code>DB：库存 100、无订单</code> —— 名额已在 Redis 占上；消息还没投递，小明也还没拿到订单号。</span>
+    </div>
+  </section>
+
+  <!-- ============ STAGE 4 ============ -->
+  <section class="stage" id="s4" data-accent="coral">
+    <div class="stage-head">
+      <div class="badge">4</div>
+      <div>
+        <h2>Kafka 投递 · 把“抢到了”放上传送带</h2>
+        <p class="meta">时间：同一请求内、Lua 成功之后 · 只负责发出去，不等后台消费 · 目标：削峰解耦，同时准备好发送失败的回滚</p>
+      </div>
+      <div class="tech-cloud">
+        <span class="chip tech">Spring Kafka + 抽象生产者模板</span>
+        <span class="chip tech">消息信封 uuid + producerTime</span>
+        <span class="chip tech">acks=all · 幂等生产 · 重试 5 次</span>
+        <span class="chip tech">发送失败回调 → 回滚 Lua</span>
+      </div>
+    </div>
+    <div class="flow">
+
+      <article class="node">
+        <div class="node-rail"><span class="node-dot"></span></div>
+        <div class="node-body">
+          <h3>发 Kafka 消息：把“小明抢到了”放上传送带<span class="tag">异步解耦</span></h3>
+          <div class="chips">
+            <span class="chip tech">Topic：<code>{prefix}-SECKILL_VOUCHER_TOPIC</code></span>
+            <span class="chip tech">信封：uuid + producerTime + headers + key</span>
+            <span class="chip tech">消费者组 <code>create_voucher_order</code>（手动 ack）</span>
+          </div>
+          <p class="do"><b>做了什么：</b>把 userId、voucherId、orderId、traceId、扣前/扣后库存、autoIssue 标记封进消息发出去；发送是异步的，接口不等消费结果。</p>
+          <div class="why"><b>为什么：</b>数据库写得慢，几千人同时抢时如果同步写订单会被拖垮；Kafka 当缓冲，前面 Redis 几毫秒出结果、后面按数据库能承受的速度慢慢写（代价是短暂不一致 → 兜底阶段处理）。信封里的 uuid 给消费端做幂等，producerTime 用来判断“晚没晚”，key 决定进哪条车道。</div>
+          <div class="out"><b>产出：</b>Topic 里多了一条待消费消息。</div>
+        </div>
+      </article>
+
+      <div class="callout"><b>发送失败怎么办：</b>生产者重写了失败回调——<b>当场执行回滚 Lua</b> 把 Redis 名额还回去，不等对账；回滚本身重试 3 次（约 200ms → 400ms，带 15% 抖动），还失败就写 <code>tb_rollback_failure_log</code>、发告警、记指标。注意：没有“本地消息表”，这是一次手动补偿，不是跨系统事务。</div>
+
+      <article class="node">
+        <div class="node-rail"><span class="node-dot"></span></div>
+        <div class="node-body">
+          <h3>接口立刻返回 orderId<span class="tag">快速返回</span></h3>
+          <div class="chips">
+            <span class="chip tech">HTTP 返回 <code>Result.ok(orderId)</code></span>
+          </div>
+          <p class="do"><b>做了什么：</b>不等数据库写订单，直接把订单号返回给前端；前端开始每 0.8 秒轮询一次结果。</p>
+          <div class="why"><b>为什么：</b>秒杀接口的响应时间必须短；用户拿到的只是“取餐号”，正式订单在后台慢慢落。<b>返回 orderId ≠ 订单已写入数据库。</b></div>
+          <div class="out"><b>产出：</b>小明手里有一个 orderId；DB 仍无订单。</div>
+        </div>
+      </article>
+
+    </div>
+    <div class="state">
+      <span class="label">阶段 4 结束</span>
+      <span><code>Kafka Topic：+1 条消息</code> <code>Redis 库存：99，已购含小明，流水 +1</code> <code>DB：库存 100、无订单</code> <code>小明：持有 orderId</code> —— 名额占上了，正式登记还在后台。</span>
+    </div>
+  </section>
+
+  <!-- ============ STAGE 5 ============ -->
+  <section class="stage" id="s5" data-accent="green">
+    <div class="stage-head">
+      <div class="badge">5</div>
+      <div>
+        <h2>后台消费落库 · 异步把消息变成正式订单</h2>
+        <p class="meta">时间：接口早已返回，后台异步进行 · 目标：把消息变成 MySQL 里一笔正式订单，并且重复、超时、失败都不出错</p>
+      </div>
+      <div class="tech-cloud">
+        <span class="chip tech">Kafka 消费者模板（四钩子）</span>
+        <span class="chip tech">手动 ack</span>
+        <span class="chip tech">@RepeatExecuteLimit 幂等</span>
+        <span class="chip tech">本地事务</span>
+        <span class="chip tech">ShardingSphere 路由</span>
+      </div>
+    </div>
+    <div class="flow">
+
+      <article class="node">
+        <div class="node-rail"><span class="node-dot"></span></div>
+        <div class="node-body">
+          <h3>消费前钩子：先看消息晚没晚<span class="tag">防过期</span></h3>
+          <div class="chips">
+            <span class="chip tech">AbstractConsumerHandler.beforeConsume</span>
+            <span class="chip tech">producerTime 与当前时间比较</span>
+            <span class="chip tech">阈值 MESSAGE_DELAY_TIME = 10 秒</span>
+          </div>
+          <p class="do"><b>做了什么：</b>纸条从写下到现在超过 10 秒 → 不建单：执行回滚 Lua（删库存副本、把小明移出已购、写 RESTORE 流水）+ 写一条 TIMEOUT 对账日志 + 确认消息，结束。</p>
+          <div class="why"><b>为什么：</b>拖这么久的消息说明中间卡了很久，Redis 那边的状态可能早变了；硬办容易把库存和订单搞得更乱，不如作废并把名额还回去让人重新抢。消费模板把手动 ack 放在“真正处理完”之后，中途异常就不确认，Kafka 会再投。</div>
+          <div class="out"><b>产出：</b>超时消息被丢弃并回滚；准时消息进入下一步。</div>
+        </div>
+      </article>
+
+      <article class="node">
+        <div class="node-rail"><span class="node-dot"></span></div>
+        <div class="node-body">
+          <h3>消费中：幂等锁 + 事务里做四件事<span class="tag">落库核心</span></h3>
+          <div class="chips">
+            <span class="chip tech">@RepeatExecuteLimit（本地锁 + Redisson 公平锁，key = 消息 uuid）</span>
+            <span class="chip tech">@Transactional（四步同一事务）</span>
+            <span class="chip tech">ShardingSphere：订单按 user_id 分库 / voucher_id 分表；路由表、对账日志按 order_id</span>
+            <span class="chip tech">条件更新 <code>stock = stock - 1 WHERE voucher_id = ? AND stock &gt; 0</code></span>
+          </div>
+          <p class="do"><b>事务四步：</b>① 查重——同用户 + 同券 + 正常状态的订单是否已存在，有就抛 <code>VOUCHER_ORDER_EXIST(10013)</code>；② 数据库条件扣库存，库存已 0 则影响 0 行 → 抛“库存不足”；③ 插入订单 <code>tb_voucher_order</code>，再插订单路由表 <code>tb_voucher_order_router</code>（记住这个订单号属于谁、哪张券）；④ 写订单 Redis 缓存（<code>db:seckill:order:{id}</code>，60 秒）+ 写一条 DEDUCT/SUCCESS 对账日志。</p>
+          <div class="why"><b>为什么：</b>① Kafka 是“至少送达一次”，重复必然发生：锁挡并发重入，查重订单挡历史重复；② 事务保证四步要么全成要么全无；③ 数据库这层再扣一次不是重复扣——Redis 是“资格预扣”，数据库才是“正式记账”，条件更新是第二道保险，哪怕 Redis 算错也不会把库存扣成负数；④ 订单表按用户分库，只有订单号没法定位分片，所以配一张按订单号拆的路由表当索引；⑤ 对账日志是数据库侧的凭证，供兜底对账阶段比对。</div>
+          <div class="out"><b>产出：</b><code>DB 库存 100 → 99</code> <code>DB 订单 +1（小明，3 号券）</code> <code>路由表 +1</code> <code>对账日志 +1</code> <code>Redis 订单缓存 60s</code>。</div>
+        </div>
+      </article>
+
+      <div class="branch"><b>事务失败：</b>抛异常 → 事务整体回滚（库存没扣、订单没写）→ 进入下面的失败钩子。</div>
+
+      <article class="node">
+        <div class="node-rail"><span class="node-dot"></span></div>
+        <div class="node-body">
+          <h3>成功后钩子：异步善后（不影响订单成立）<span class="tag">非核心</span></h3>
+          <div class="chips">
+            <span class="chip tech">异步执行，失败只记日志</span>
+            <span class="chip tech">Redis：订阅 ZSET / Top 买家 ZSET</span>
+          </div>
+          <p class="do"><b>做了什么：</b>把小明从订阅队列里移除；如果是自动发券，发一条通知（5 分钟去重，短信/App 默认只打日志）；给“这家店当天 Top 买家”ZSET 加 1 分（TTL 90 天）。</p>
+          <div class="why"><b>为什么：</b>这些只是运营统计和通知，和“订单有没有落成”无关；即使失败也不该把用户已经到手的订单回滚掉，所以异步做、失败只记日志。</div>
+          <div class="out"><b>产出：</b>订阅状态更新、Top 买家计数 +1、可能的通知。</div>
+        </div>
+      </article>
+
+      <article class="node">
+        <div class="node-rail"><span class="node-dot"></span></div>
+        <div class="node-body">
+          <h3>失败后钩子：回滚 Redis 并记账<span class="tag">当场补偿</span></h3>
+          <div class="chips">
+            <span class="chip tech">RedisVoucherData：回滚 Lua + 退避重试 3 次</span>
+            <span class="chip tech">回滚失败 → <code>tb_rollback_failure_log</code> + 告警（去重）+ 指标</span>
+            <span class="chip tech">对账日志：RESTORE / FAIL</span>
+          </div>
+          <p class="do"><b>做了什么：</b>执行回滚 Lua：删掉 Redis 库存副本（下次从 DB 重载）、把用户从已购集合移除、追加一条 RESTORE 流水。<b>特例：</b>若失败原因是“订单已存在”，回滚时传“不移除已购标记”——订单其实已成了，不能让用户白得第二次资格。同时写一条 RESTORE + FAIL 对账日志。</p>
+          <div class="why"><b>为什么：</b>删库存副本而不是“+1”，因为副本可能有错，让数据库重新读才是以正式账本为准；保留已购标记是防重复消息“把已买的人放回池子”。</div>
+          <div class="out"><b>产出：</b>名额还回；若回滚也失败，有失败表和告警留给人。</div>
+        </div>
+      </article>
+
+    </div>
+    <div class="state">
+      <span class="label">阶段 5 结束（成功路径）</span>
+      <span><code>Redis 库存：99</code> <code>Redis 已购：小明</code> <code>DB 库存：99</code> <code>DB 订单：+1</code> <code>路由表：+1</code> <code>对账日志：DEDUCT/SUCCESS</code> —— 到这里才算真正买到。</span>
+    </div>
+  </section>
+
+  <!-- ============ STAGE 6 ============ -->
+  <section class="stage" id="s6" data-accent="blue">
+    <div class="stage-head">
+      <div class="badge">6</div>
+      <div>
+        <h2>查询结果 · 让前端知道“好了没有”</h2>
+        <p class="meta">时间：接口返回 orderId 之后的最多 11 秒 · 前端每 0.8 秒问一次</p>
+      </div>
+      <div class="tech-cloud">
+        <span class="chip tech">Redis 订单缓存 60s</span>
+        <span class="chip tech">订单路由表</span>
+        <span class="chip tech">前端轮询</span>
+      </div>
+    </div>
+    <div class="flow">
+      <article class="node">
+        <div class="node-rail"><span class="node-dot"></span></div>
+        <div class="node-body">
+          <h3>拿着 orderId 查订单<span class="tag">定位分片</span></h3>
+          <div class="chips">
+            <span class="chip tech">先查 Redis：<code>db:seckill:order:{orderId}</code>（60 秒）</span>
+            <span class="chip tech">未命中 → 查 <code>tb_voucher_order_router</code>（按 order_id 分片）</span>
+          </div>
+          <p class="do"><b>做了什么：</b>查到订单 → 前端提示“抢购成功”；每 0.8 秒一次、等满 11 秒还没查到 → “确认订单超时，请稍后在订单页查看”。</p>
+          <div class="why"><b>为什么：</b>订单表按用户号分库、券号分表，光有订单号无法算出去哪个分片，路由表按订单号拆、专治这个问题；订单缓存只给“刚下单的人不停来问”的短窗口用。</div>
+          <div class="out"><b>产出：</b>用户看到结果；这一步只读。</div>
+        </div>
+      </article>
+    </div>
+    <div class="state">
+      <span class="label">阶段 6 结束</span>
+      <span>正常路径走完：<b>入口放行 → 查券确认 → 当场扣减 → Kafka 投递 → 后台落库 → 查到订单</b>。但系统还有异常路径和售后玩法。</span>
+    </div>
+  </section>
+
+  <!-- ============ FALLBACK ============ -->
+  <section class="stage" id="sFallback" data-accent="red">
+    <div class="stage-head">
+      <div class="badge">兜</div>
+      <div>
+        <h2>保底 · 回滚失败处理与对账修复</h2>
+        <p class="meta">时间：随时（对账是手动触发接口，没有定时任务）· 目标：Redis 和 MySQL 最终对得上，修不了要有人知道</p>
+      </div>
+      <div class="tech-cloud">
+        <span class="chip tech">对账任务（手动接口）</span>
+        <span class="chip tech">Redis 流水 Hash ↔ DB 对账日志</span>
+        <span class="chip tech">重试 + 失败表 + 告警</span>
+        <span class="chip tech">Micrometer 指标</span>
+      </div>
+    </div>
+    <div class="flow">
+
+      <article class="node">
+        <div class="node-rail"><span class="node-dot"></span></div>
+        <div class="node-body">
+          <h3>先记住：正常在途期间两边库存本来就不相等<span class="tag">不是异常</span></h3>
+          <div class="chips">
+            <span class="chip tech">DB 库存 = Redis 库存 + 在途未消费消息数</span>
+          </div>
+          <p class="do"><b>对账从不拿“Redis 库存数字”去和“DB 库存数字”比。</b>它比的是：每一笔 Redis 扣减流水，能不能在 DB 找到对应的订单 / 对账日志（靠 orderId、traceId 对上）。</p>
+          <div class="why"><b>为什么：</b>Redis 扣了 50 单、DB 还是 100 是正常在途状态；直接比数字必然误判。DB 也不看 Redis 库存，每条消息自己执行“库存 &gt; 0 才减 1”，消费完自然对上。</div>
+          <div class="out"><b>产出：</b>概念上的“对照表”，不是代码里真的去比两个数。</div>
+        </div>
+      </article>
+
+      <article class="node">
+        <div class="node-rail"><span class="node-dot"></span></div>
+        <div class="node-body">
+          <h3>对账任务：双向修复 + 标状态<span class="tag">对账修复</span></h3>
+          <div class="chips">
+            <span class="chip tech">接口：<code>/voucher-order/reconciliation/task/all</code>（手动，无 @Scheduled）</span>
+            <span class="chip tech">遍历所有秒杀券，读 Redis 流水 Hash</span>
+            <span class="chip tech">Redisson 写锁：删库存副本</span>
+            <span class="chip tech">订单分片表 / 对账日志 / 路由表（ShardingSphere）</span>
+          </div>
+          <p class="do"><b>三个检查：</b><br>
+          <b>A. Redis 有扣减流水、DB 没有对账记录</b>（消息丢了）→ 只处理超过 <b>12 秒</b>（10s+2s）的：删 Redis 库存副本、把用户移出已购、删这条流水；<br>
+          <b>B. DB 有对账记录、Redis 缺流水</b>（Redis 重启/主从丢数据）→ 用 DB 日志回填 Redis 流水，必要时删库存副本让重载；<br>
+          <b>C. DB 里创建超过 2 分钟仍是 PENDING 的订单</b> → 对账日志为空、或条数不是 1~2 条 → 标 <code>ABNORMAL</code>（人工看）；否则标 <code>CONSISTENT</code>。</p>
+          <div class="why"><b>为什么：</b>以数据库为准；12 秒/2 分钟缓冲是怕把还在路上的消息误伤；修法是“删副本重载”而不是直接把 Redis 改成 DB 的数字（在途单还在时强行对齐会算错）；标“异常”是承认有些情况机器修不了，得留给人。</div>
+          <div class="out"><b>产出：</b>孤儿流水清理；缺失流水回填；订单的 <code>reconciliation_status</code> 从“待处理”变为“一致 / 异常”。</div>
+        </div>
+      </article>
+
+      <article class="node">
+        <div class="node-rail"><span class="node-dot"></span></div>
+        <div class="node-body">
+          <h3>回滚失败兜底：重试、失败表、告警、指标<span class="tag">补偿的补偿</span></h3>
+          <div class="chips">
+            <span class="chip tech">退避重试：最多 3 次，约 200ms → 400ms（+15% 抖动）</span>
+            <span class="chip tech">失败写 <code>tb_rollback_failure_log</code>（广播表，每库一份）</span>
+            <span class="chip tech">告警用 Redis 去重键，防同一订单反复报</span>
+            <span class="chip tech">Micrometer 计数：重试成功 / 放弃 / 最终失败</span>
+          </div>
+          <p class="do"><b>做了什么：</b>回滚 Lua 失败（返回错误或抛异常）就等一会儿再试；仍失败就写失败记录、触发告警、累加指标。</p>
+          <div class="why"><b>为什么：</b>补偿本身也可能失败（Redis 正好连不上）；失败必须“被看见”，否则库存悄悄少了没人知道。告警去重是避免重试/对账反复触发同一单造成告警风暴。</div>
+          <div class="out"><b>产出：</b>人工可查的失败记录与告警；指标曲线。</div>
+        </div>
+      </article>
+
+    </div>
+    <div class="state">
+      <span class="label">保底机制</span>
+      <span>常见故障各有归宿：发消息失败→当场回滚；消息晚到→超时丢弃回滚；重复→锁 + 查重；Redis 丢流水→回填；Redis 多扣→清孤儿；回滚失败→失败表 + 告警。最终以数据库为准收敛。</span>
+    </div>
+  </section>
+
+  <!-- ============ STAGE 7 ============ -->
+  <section class="stage" id="s7" data-accent="pink">
+    <div class="stage-head">
+      <div class="badge">7</div>
+      <div>
+        <h2>售后与运营 · 取消回流、补库存、自动发券、开抢提醒</h2>
+        <p class="meta">时间：抢完之后 · 用户反悔 / 运营补货 / 到点提醒</p>
+      </div>
+      <div class="tech-cloud">
+        <span class="chip tech">Redis 订阅 SET + ZSET + HASH</span>
+        <span class="chip tech">Redisson 延迟队列</span>
+        <span class="chip tech">回滚 Lua</span>
+        <span class="chip tech">成员等级 SET / Top 买家 ZSET</span>
+      </div>
+    </div>
+    <div class="flow">
+
+      <article class="node">
+        <div class="node-rail"><span class="node-dot"></span></div>
+        <div class="node-body">
+          <h3>用户取消订单<span class="tag">库存回流</span></h3>
+          <div class="chips">
+            <span class="chip tech">MySQL 事务：订单状态改 CANCEL + 写 RESTORE/CANCEL 对账日志 + DB 库存 +1</span>
+            <span class="chip tech">Redis 回滚 Lua（写锁）：删库存副本、移除已购、写回滚流水</span>
+            <span class="chip tech">订阅状态 / Top 买家分数清理</span>
+          </div>
+          <p class="do"><b>做了什么：</b>校验订单是自己的且仍是“正常”状态 → 改状态 → 写对账日志 → DB 库存 +1 → 同步 Redis 回滚 → 把用户从订阅状态里清掉 → Top 买家分 −1 → 尝试把名额自动发给排队最早的人。</p>
+          <div class="why"><b>为什么：</b>取消后这个人重新获得购买资格（已购被移除），数据库和 Redis 两边都还回去，保持一致；顺手清理统计，避免退单的人还占着 Top 买家名额。</div>
+          <div class="out"><b>产出：</b>订单 CANCEL；DB/Redis 库存都回到 100；名额进入候补发放。</div>
+        </div>
+      </article>
+
+      <article class="node">
+        <div class="node-rail"><span class="node-dot"></span></div>
+        <div class="node-body">
+          <h3>运营增加库存<span class="tag">补货</span></h3>
+          <div class="chips">
+            <span class="chip tech">DB：初始库存与当前库存同时加差额，并校验不为负</span>
+            <span class="chip tech">Redis：库存 + 差额（副本不存在则直接写新初始库存）</span>
+            <span class="chip tech">更新券缓存 + Kafka 广播失效各实例本地缓存</span>
+          </div>
+          <p class="do"><b>做了什么：</b>把初始库存从 100 改成 150 → 算出“补了 50 张” → DB 与 Redis 各加 50；若是增加则异步触发自动发券。</p>
+          <div class="why"><b>为什么：</b>初始库存是“基准”，有了它才知道这次补了多少差额；改库存要广播清缓存，否则别的实例还在拿旧库存/旧券信息。</div>
+          <div class="out"><b>产出：</b>DB 与 Redis 库存都变成 150；触发候补发放。</div>
+        </div>
+      </article>
+
+      <article class="node">
+        <div class="node-rail"><span class="node-dot"></span></div>
+        <div class="node-body">
+          <h3>订阅候补：把名额自动发给排队最早的人<span class="tag">自动发券</span></h3>
+          <div class="chips">
+            <span class="chip tech">Redis SET：订阅用户集合</span>
+            <span class="chip tech">Redis ZSET：排队队列（score = 加入时间戳）</span>
+            <span class="chip tech">Redis HASH：状态（0 未订阅 / 1 排队中 / 2 已成功）</span>
+            <span class="chip tech">复用同一套 Lua 扣减 + Kafka 消息（autoIssue=true）</span>
+          </div>
+          <p class="do"><b>做了什么：</b>取消或补库存时触发：按加入时间从早到晚找第一个“不是刚刚取消的人、且还没买过”的候选人 → 校验会员等级 → 走正常扣减 + Kafka 生成订单 → 订单成功后发“自动发券”通知（5 分钟去重，默认只打日志）。</p>
+          <div class="why"><b>为什么：</b>回流的名额不给“再一次拼手速”，而是兑现给最早排队的人，公平且用户体验稳定；复用主链路意味着自动发券和正常抢购共享同一套防超卖、防重复的保护。</div>
+          <div class="out"><b>产出：</b>某个排队用户的 Redis 资格被扣、消息发出、订单落库，状态改“已成功”。</div>
+        </div>
+      </article>
+
+      <article class="node">
+        <div class="node-rail"><span class="node-dot"></span></div>
+        <div class="node-body">
+          <h3>开抢前 2 分钟提醒（阶段 0 预约的那条消息到点）<span class="tag">延迟队列消费者</span></h3>
+          <div class="chips">
+            <span class="chip tech">Redisson 延迟队列出队 → 线程池执行 ConsumerTask</span>
+            <span class="chip tech">圈人：会员等级 SET（Redis，缺则查 DB）+ 店铺 30 天 Top 买家 ZSET</span>
+            <span class="chip tech">上限：等级人群 1000 + Top 买家 200；30 分钟去重</span>
+            <span class="chip tech">短信 / App 通道默认关闭，只打日志</span>
+          </div>
+          <p class="do"><b>做了什么：</b>查到券的会员门槛 → 从各等级用户集合（没有就查数据库）捞出符合的人 → 合并店铺近 30 天 Top 买家 ZSET 的前 200 → 去重 → 逐个发提醒（同一个人 30 分钟内只提醒一次）。</p>
+          <div class="why"><b>为什么：</b>延迟队列到点自动触发、不用轮询；按等级 + 活跃买家精准触达，避免给所有人发骚扰；上限与去重防止一次通知太多。注意它<b>不是</b>发给“订阅用户”——那是两套东西：订阅是售罄候补，开抢提醒是活动前预热。</div>
+          <div class="out"><b>产出：</b>一批提醒日志（默认）；提醒去重 key 写入 Redis。</div>
+        </div>
+      </article>
+
+    </div>
+    <div class="state">
+      <span class="label">阶段 7 结束</span>
+      <span><code>取消：DB/Redis 库存回流 + 已购移除</code> <code>补货：DB/Redis 加差额 + 广播失效本地缓存</code> <code>候补：ZSET 里最早的合格者被自动发券</code> <code>提醒：延迟队列到点圈人发送</code></span>
+    </div>
+  </section>
+
+  <!-- ============ COMPONENTS ============ -->
+  <section class="panel" id="components">
+    <h2>组件清单 · 每个组件在链路里负责什么</h2>
+    <p class="lead">按“被用到的次数与重要程度”排，不按模块目录排。</p>
+    <div class="grid">
+      <div class="comp"><h3><span class="swatch" style="background:#c0392b"></span>Redis（+ Lua）</h3><span class="role">共享状态 · 原子裁决 · 限流 · 缓存</span><p>库存、已购集合、流水 Hash、限流计数、访问令牌、券详情/空值、订阅/状态、Top 买家、提醒去重、订单缓存。带 <code>{voucherId}</code> 哈希标签，供 Lua 多 Key 原子执行。</p></div>
+      <div class="comp"><h3><span class="swatch" style="background:#c0392b"></span>Redisson</h3><span class="role">锁 · 布隆 · 延迟队列</span><p>读写锁 / 可重入锁 / 公平锁（注解 <code>@ServiceLock</code> 与命令式两种接入）；<code>@RepeatExecuteLimit</code> 消费幂等；<code>RBloomFilter</code> 防穿透；<code>RDelayedQueue</code> 开抢提醒。</p></div>
+      <div class="comp"><h3><span class="swatch" style="background:#c0392b"></span>Kafka</h3><span class="role">异步解耦 · 削峰 · 缓存失效广播</span><p>秒杀下单 Topic（主链路）、缓存失效广播 Topic、<code>.DLQ</code> 死信主题；统一生产/消费模板（四钩子、手动 ack、信封带 uuid 与 producerTime）；<code>acks=all</code> + 幂等生产 + 5 次重试。</p></div>
+      <div class="comp"><h3><span class="swatch" style="background:#185fa5"></span>MySQL + ShardingSphere</h3><span class="role">正式账本 · 分库分表</span><p>2 库 × 2 表：秒杀券、用户、用户信息、手机号、券、订单、订单路由表、对账日志；广播表：店铺、博客、评论、关注、店铺类型、签到、回滚失败表。</p></div>
+      <div class="comp"><h3><span class="swatch" style="background:#0f6e56"></span>Caffeine 本地缓存</h3><span class="role">L1 热点读</span><p>秒杀券详情，每实例最多 1 万条、到活动结束过期；改券时清本机 + Kafka 广播清全部实例。</p></div>
+      <div class="comp"><h3><span class="swatch" style="background:#534ab7"></span>雪花 ID 生成器</h3><span class="role">订单号 / 流水号 / 主键</span><p>时间 41 + 机房 5 + 机器 5 + 序列 12；机器号由 Redis Lua 分配；时钟回拨 ≤5ms 等待、否则拒发。</p></div>
+      <div class="comp"><h3><span class="swatch" style="background:#8a6d1f"></span>自研限流器（Redis 脚本）</h3><span class="role">入口频率控制</span><p>令牌桶（默认）/ 滑动窗口，IP + 用户双维度，白名单、违规封禁（默认关），领号与抢购场景可分别配阈值。</p></div>
+      <div class="comp"><h3><span class="swatch" style="background:#3b6d11"></span>Actuator + Micrometer</h3><span class="role">可观测</span><p><code>/actuator/prometheus</code>：令牌签发/消费、回滚重试/失败、缓存广播成功/重试/进入 DLQ 等计数器，以及默认 JVM、HTTP 指标。</p></div>
+    </div>
+  </section>
+
+  <!-- ============ FAILURES ============ -->
+  <section class="panel" id="failures">
+    <h2>故障与异常分支总览</h2>
+    <p class="lead">按“谁发现 → 怎么处理 → 最后变成什么”来看。</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>异常场景</th><th>发生的阶段</th><th>谁发现</th><th>怎么处理</th><th>最终结果</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>限流超限</td><td>1 入口</td><td>限流 Lua</td><td>返回“操作过于频繁”；可选封禁 5 分钟</td><td class="wrap">请求结束，不碰任何业务</td></tr>
+          <tr><td>令牌无效 / 过期 / 已用</td><td>1 入口</td><td>令牌 Lua</td><td>返回“令牌校验失败或令牌已失效”</td><td class="wrap">请求结束</td></tr>
+          <tr><td>假券号 / 券不存在</td><td>2 查券</td><td>布隆 + 空值缓存</td><td>直接拒绝</td><td class="wrap">不查库（或查一次后写 2 分钟空值标记）</td></tr>
+          <tr><td>热券缓存失效瞬间</td><td>2 查券</td><td>Redisson 重入锁 + 双重检查</td><td>只放一个线程重建，其余等结果</td><td class="wrap">数据库只被查一次</td></tr>
+          <tr><td>活动未开始 / 已结束 / 下架 / 过期 / 售罄 / 已领取</td><td>3 扣减</td><td>Lua 结果码</td><td>抛业务异常返回</td><td class="wrap">库存不扣、流水不写</td></tr>
+          <tr><td>Kafka 发送失败</td><td>4 Kafka 投递</td><td>生产者失败回调</td><td>当场回滚 Lua；重试 3 次；仍失败写失败表 + 告警</td><td class="wrap">名额还回；极端情况等对账清理</td></tr>
+          <tr><td>消息晚到（&gt;10 秒）</td><td>5 异步落库</td><td>beforeConsume</td><td>丢弃 + 回滚 Lua + 写 TIMEOUT 对账日志</td><td class="wrap">不建过期单，名额还回</td></tr>
+          <tr><td>消息重复</td><td>5 异步落库</td><td>幂等锁 + 查重订单</td><td>抛“订单已存在”；回滚时保留已购标记</td><td class="wrap">不会一人两单，也不会白得第二次资格</td></tr>
+          <tr><td>消费时库存不足 / 事务异常</td><td>5 异步落库</td><td>事务回滚 + 失败钩子</td><td>回滚 Redis + 写 RESTORE/FAIL 对账日志</td><td class="wrap">订单不成立，名额还回</td></tr>
+          <tr><td>Redis 扣了、消息丢了</td><td>3 / 4 → 兜底</td><td>对账（手动）</td><td>超过 12 秒仍无 DB 记录：删库存副本、移除已购、删流水</td><td class="wrap">Redis 清理回与 DB 一致</td></tr>
+          <tr><td>Redis 流水丢了（重启/主从切换）</td><td>兜底对账</td><td>对账（手动）</td><td>用 DB 对账日志回填流水；必要时删库存副本重载</td><td class="wrap">Redis 恢复凭证</td></tr>
+          <tr><td>对账日志条数不对 / 为空</td><td>兜底对账</td><td>对账</td><td>订单标 <code>ABNORMAL</code></td><td class="wrap">留给人工排查</td></tr>
+          <tr><td>取消后再抢 / 补货</td><td>7 售后</td><td>业务接口</td><td>DB + Redis 回滚或加差额，再触发候补自动发券</td><td class="wrap">名额回流，优先给最早排队者</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ REALITY ============ -->
+  <section class="panel" id="reality">
+    <h2>口径对照 · 哪些真落地了，哪些是宣传口径</h2>
+    <p class="lead">如果你拿这张图去讲项目或写简历，下面两栏能帮你避免“说过头”。</p>
+    <div class="notes">
+      <div class="note-card">
+        <h3><span class="swatch" style="background:#3b6d11"></span>代码里确实实现了的</h3>
+        <ul>
+          <li>限流（令牌桶/滑动窗口、IP+用户、白名单、封禁开关）+ 一次性令牌签发与原子校验作废；</li>
+          <li>本地缓存 + Redis + 布隆 + 空值 + 读写锁/重入锁 + DCL 防击穿；改券清缓存并 Kafka 广播失效；</li>
+          <li>Redis Lua 原子扣减（库存/已购/流水）、雪花订单号、哈希标签同槽位；</li>
+          <li>Kafka 异步下单、手动 ack、四钩子模板、消息 uuid、10 秒超时丢弃回滚、发送失败回调回滚；</li>
+          <li>消费幂等锁 + 订单查重 + 事务（查重、条件扣库存、订单、路由表、对账日志）；</li>
+          <li>回滚 Lua（删库存副本/移已购/写流水）+ 3 次退避重试 + 失败表 + 告警去重 + 指标；</li>
+          <li>手动对账：孤儿流水清理、缺失流水回填、订单一致/异常标记；</li>
+          <li>取消回流、补库存差额、订阅 ZSET 候补自动发券、延迟队列开抢前 2 分钟提醒；</li>
+          <li>2 库 × 2 表分片 + 7 张广播表；布隆配置声明 + 自动注册 Bean + 启动全量灌库。</li>
+        </ul>
+      </div>
+      <div class="note-card warn">
+        <h3><span class="swatch" style="background:#a8741a"></span>文案里写了但代码没做 / 要注意的</h3>
+        <ul>
+          <li><b>“逻辑过期 + 异步重建”</b>：主链路没用，实际是布隆 + 空值 + 锁 + DCL；</li>
+          <li><b>“定时对账/补偿扫描任务”</b>：对账只有手动接口，没有定时调度；</li>
+          <li><b>“订单超时关闭 / 延迟重试”</b>：延迟队列只用在开抢提醒；订单无支付、无超时关闭；</li>
+          <li><b>“本地消息表（Outbox）/ 事务回滚兜底”</b>：没有 Outbox；是失败回调里回滚 Redis；</li>
+          <li><b>“可重入 Lua”</b>：Lua 是原子性；幂等来自脚本里的“已购集合”判断；</li>
+          <li><b>“补偿队列”</b>：没有队列，对账在循环里当场清理/回填；</li>
+          <li><b>可观测</b>：只有令牌、回滚、缓存广播等少量计数器；没有 QPS、P95/P99、锁等待、消息积压指标，也没有压测脚本与报告；</li>
+          <li><b>布隆指标</b>：阻断率、误判率、重建开销都没埋；</li>
+          <li><b>幂等注解</b>：“成功标记”默认不写（时长 0），只防并发重入，历史去重靠 DB 查重订单；</li>
+          <li><b>雪花 workerId</b>：只注册不回收，1024 个用完后回绕可能撞号；无 K8s 专门适配；</li>
+          <li><b>限流默认值</b>：yml 未配置，走代码默认（IP 5s 3 次、用户 60s 5 次、一次点击耗 2 个额度），本地联调容易被拦。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer>依据 starstage-ticketing 源码核对整理 · 秒杀完整流程与技术地图</footer>
+</div>
+</body>
+</html>

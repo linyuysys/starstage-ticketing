@@ -1,0 +1,37 @@
+# 压测专用配置：启动时激活 bench profile，例如
+#   idea: Run Configuration -> Active profiles 填 bench
+#   或命令行: --spring.profiles.active=bench
+#
+# 作用：
+# 1) 放行本机 IP 的限流（否则默认 IP 5 秒 3 次会把压测请求全部拦掉：返回“请求过于频繁”）
+# 2) 关闭 MyBatis 的 SQL 控制台打印，减少 IO 干扰，避免压测数字被日志拖慢
+# 3) 降低业务日志级别（org.javaup=warn），压测时控制台不刷屏；需要看细节可临时改回 info
+# 4) 打开 http.server.requests 的直方图，便于 Prometheus 侧计算 P95/P99
+# 5) 调大 Tomcat 并发接入能力：默认 accept-count=100，300 并发瞬间建连会有大量连接被拒
+#
+# 注意：这个 profile 只用于本地压测，不要在生产/演示环境开启（会绕过限流）。
+
+server:
+  tomcat:
+    accept-count: 1000
+    max-connections: 10000
+    threads:
+      max: 500
+
+rate-limit:
+  ip-whitelist: 127.0.0.1,0:0:0:0:0:0:0:1
+
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+
+logging:
+  level:
+    org.javaup: warn
+    AUDIT: warn
+
+management:
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true

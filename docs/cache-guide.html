@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>缓存三大问题 · 多级缓存 · 一致性 · 复习地图（星幕票务 Plus）</title>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --bg: #f4f2ec; --panel: #ffffff; --ink: #1f2328; --muted: #5c6674; --soft-muted: #8a8f98;
+    --line: #e5e2d8; --line-2: #ebe8df;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.65; -webkit-font-smoothing: antialiased; }
+  .page { max-width: 1080px; margin: 0 auto; padding: 28px 24px 72px; }
+  .hero { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 26px 30px 24px; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: .08em; color: #8a6d1f; font-weight: 600; }
+  .eyebrow::before { content: ""; width: 18px; height: 2px; background: #c08a1e; border-radius: 2px; }
+  h1 { font-size: 27px; line-height: 1.3; margin: 10px 0 8px; letter-spacing: -0.01em; font-weight: 650; }
+  .sub { margin: 0; color: var(--muted); max-width: 900px; font-size: 14px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; line-height: 1; padding: 5px 9px; border-radius: 999px; background: #f3f1ea; border: 1px solid #e3e0d5; color: #444c57; white-space: nowrap; }
+  .chip.tech { background: #edf3fb; border-color: #cfe0f4; color: #1c4f8e; font-weight: 500; }
+  .chip.warn { background: #fdf3e3; border-color: #f0d9b3; color: #8a5a10; }
+  .toc { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 4px; padding: 8px 0; background: rgba(244,242,236,.94); }
+  .toc a { font-size: 12px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: #3c4654; text-decoration: none; }
+  .toc a:hover { border-color: #b9b4a5; color: #111; }
+  .toc a b { font-weight: 600; margin-right: 3px; color: #8a6d1f; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px; margin-top: 16px; }
+  .panel h2 { font-size: 18px; margin: 0 0 4px; font-weight: 650; }
+  .panel h3 { font-size: 14.5px; margin: 16px 0 6px; font-weight: 650; }
+  .panel .lead { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+  .overview-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: #fbfaf6; }
+  .overview-svg { width: 100%; min-width: 900px; height: auto; display: block; }
+  .principles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+  .principle { border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px; background: #fbfaf6; }
+  .principle b { display: block; font-size: 13px; margin-bottom: 2px; }
+  .principle span { font-size: 12.5px; color: var(--muted); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .card { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: #fbfaf6; }
+  .card h4 { margin: 0 0 6px; font-size: 14px; font-weight: 650; }
+  .card p, .card li { font-size: 13px; color: #38424f; }
+  .card ul { margin: 4px 0 0; padding-left: 18px; }
+  .card.good { border-left: 3px solid #2f6a2f; }
+  .card.warnb { border-left: 3px solid #b3452a; }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; margin-top: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 8px 11px; border-bottom: 1px solid var(--line-2); text-align: left; vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  th { background: #f7f5ef; font-weight: 650; color: #3e4856; font-size: 12.5px; white-space: nowrap; }
+  td:first-child { font-weight: 600; }
+  td.code, code { font-family: var(--mono); }
+  code { font-size: 12px; background: #f5f3ec; border: 1px solid #e9e6dc; border-radius: 5px; padding: 1px 5px; color: #3a2f55; }
+  .steps { counter-reset: st; margin: 8px 0 0; padding: 0; list-style: none; }
+  .steps li { position: relative; padding-left: 34px; margin-bottom: 8px; font-size: 13px; color: #38424f; }
+  .steps li::before { counter-increment: st; content: counter(st); position: absolute; left: 0; top: 1px; width: 22px; height: 22px; border-radius: 7px; background: #fbf3e0; border: 1px solid #ecd8ac; color: #8a6d1f; font-size: 12px; font-weight: 650; display: grid; place-items: center; }
+  .note { margin-top: 12px; background: #f7f6f1; border: 1px dashed #dedbd0; border-radius: 10px; padding: 9px 12px; font-size: 13px; color: #3e4856; }
+  .note b { font-weight: 650; }
+  .warnbox { margin-top: 12px; background: #fdf2ef; border: 1px solid #f2cdc4; border-radius: 10px; padding: 9px 12px; font-size: 13px; color: #8c3522; }
+  .warnbox b { font-weight: 650; }
+  .okbox { margin-top: 12px; background: #eef5ee; border: 1px solid #c8e3c8; border-radius: 10px; padding: 9px 12px; font-size: 13px; color: #2f5a2f; }
+  .pill-ok { display:inline-block; font-size:11px; padding:1px 7px; border-radius:999px; background:#eaf4ea; border:1px solid #c8e3c8; color:#2f6a2f; }
+  .pill-no { display:inline-block; font-size:11px; padding:1px 7px; border-radius:999px; background:#fdf3e3; border:1px solid #f0d9b3; color:#8a5a10; }
+  pre { background: #1f2328; color: #e9e7e0; border-radius: 10px; padding: 12px 14px; overflow-x: auto; font-family: var(--mono); font-size: 12.5px; line-height: 1.6; }
+  .foot { margin-top: 18px; color: var(--soft-muted); font-size: 12px; text-align: center; }
+  @media (max-width: 760px) { .principles, .two { grid-template-columns: 1fr; } h1 { font-size: 22px; } }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <span class="eyebrow">CACHE SPECIAL · 星幕票务 PLUS</span>
+    <h1>缓存三大问题 · 多级缓存 · 缓存一致性<br>复习地图</h1>
+    <p class="sub">按课程目录 1→5 逐点整理：缓存击穿（上/下）→ 缓存穿透 → 多级缓存 → 多级缓存的一致性。每节写清「做法 / 为什么 / 项目落在哪 / 代价与真相」，最后单列项目里没做、或做了但有隐患的地方。</p>
+    <div class="chips">
+      <span class="chip tech">Caffeine 本地缓存</span>
+      <span class="chip tech">Redis</span>
+      <span class="chip tech">Redisson 重入锁</span>
+      <span class="chip tech">Redisson 读写锁</span>
+      <span class="chip tech">Redisson RBloomFilter</span>
+      <span class="chip tech">Kafka 广播失效</span>
+      <span class="chip tech">Lua</span>
+      <span class="chip warn">最终一致</span>
+    </div>
+  </header>
+
+  <nav class="toc">
+    <a href="#s1"><b>0</b>读路径总览</a>
+    <a href="#s2"><b>1</b>缓存击穿</a>
+    <a href="#s3"><b>2</b>缓存穿透</a>
+    <a href="#s4"><b>3</b>多级缓存</a>
+    <a href="#s5"><b>4</b>多级缓存一致性</a>
+    <a href="#s6"><b>5</b>项目真相与缺口</a>
+    <a href="#s7"><b>6</b>怎么验证</a>
+    <a href="#s8"><b>7</b>一页速记</a>
+  </nav>
+
+  <!-- ===================== 0 总览 ===================== -->
+  <section class="panel" id="s1">
+    <h2>0 · 一张图看完全部：一次查券详情的读路径</h2>
+    <p class="lead">每一层命中就返回；越靠前越便宜，越靠后越重。全部走完才到数据库。</p>
+    <div class="overview-wrap">
+      <svg class="overview-svg" viewBox="0 0 1120 250" role="img" aria-label="查券读路径：请求 → 限流 → Caffeine → Redis → 布隆 → 空值 key → 重入锁 → MySQL">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="#8a8f98" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+
+        <!-- 节点 1 请求 -->
+        <rect x="10" y="46" width="118" height="58" rx="10" fill="#f1efe8" stroke="#c9c5b8" stroke-width="0.5"/>
+        <text x="69" y="70" text-anchor="middle" font-size="13" font-weight="600" fill="#2b3038">请求</text>
+        <text x="69" y="88" text-anchor="middle" font-size="11" fill="#5c6674">POST /voucher/get</text>
+
+        <!-- 节点 2 限流 -->
+        <rect x="148" y="46" width="118" height="58" rx="10" fill="#f1efe8" stroke="#c9c5b8" stroke-width="0.5"/>
+        <text x="207" y="70" text-anchor="middle" font-size="13" font-weight="600" fill="#2b3038">入口限流</text>
+        <text x="207" y="88" text-anchor="middle" font-size="11" fill="#5c6674">IP / 用户 Lua</text>
+
+        <!-- 节点 3 Caffeine -->
+        <rect x="286" y="46" width="118" height="58" rx="10" fill="#eaf3dc" stroke="#a9c98a" stroke-width="0.5"/>
+        <text x="345" y="70" text-anchor="middle" font-size="13" font-weight="600" fill="#2b4a12">Caffeine L1</text>
+        <text x="345" y="88" text-anchor="middle" font-size="11" fill="#3b5a22">本机内存 · 1 万条</text>
+
+        <!-- 节点 4 Redis -->
+        <rect x="424" y="46" width="118" height="58" rx="10" fill="#eaf2fc" stroke="#a9c6e6" stroke-width="0.5"/>
+        <text x="483" y="70" text-anchor="middle" font-size="13" font-weight="600" fill="#173f6e">Redis L2</text>
+        <text x="483" y="88" text-anchor="middle" font-size="11" fill="#2f5680">共享缓存</text>
+
+        <!-- 节点 5 布隆 -->
+        <rect x="562" y="46" width="118" height="58" rx="10" fill="#f3ecfb" stroke="#c9b6e6" stroke-width="0.5"/>
+        <text x="621" y="70" text-anchor="middle" font-size="13" font-weight="600" fill="#3f2a66">布隆过滤器</text>
+        <text x="621" y="88" text-anchor="middle" font-size="11" fill="#5a4580">说不存在 = 一定没有</text>
+
+        <!-- 节点 6 空值 -->
+        <rect x="700" y="46" width="118" height="58" rx="10" fill="#f3ecfb" stroke="#c9b6e6" stroke-width="0.5"/>
+        <text x="759" y="70" text-anchor="middle" font-size="13" font-weight="600" fill="#3f2a66">空值 key</text>
+        <text x="759" y="88" text-anchor="middle" font-size="11" fill="#5a4580">2 分钟标记</text>
+
+        <!-- 节点 7 锁 -->
+        <rect x="838" y="46" width="118" height="58" rx="10" fill="#fbf3e0" stroke="#e2c88f" stroke-width="0.5"/>
+        <text x="897" y="70" text-anchor="middle" font-size="13" font-weight="600" fill="#6d4f12">重入锁 + 双检</text>
+        <text x="897" y="88" text-anchor="middle" font-size="11" fill="#7c5f22">同一 id 只放一个</text>
+
+        <!-- 节点 8 MySQL -->
+        <rect x="976" y="46" width="118" height="58" rx="10" fill="#f1efe8" stroke="#c9c5b8" stroke-width="0.5"/>
+        <text x="1035" y="70" text-anchor="middle" font-size="13" font-weight="600" fill="#2b3038">MySQL</text>
+        <text x="1035" y="88" text-anchor="middle" font-size="11" fill="#5c6674">分片表 · 最终数据</text>
+
+        <!-- 主线箭头 -->
+        <line x1="128" y1="75" x2="144" y2="75" stroke="#8a8f98" stroke-width="1.5" marker-end="url(#arr)"/>
+        <line x1="266" y1="75" x2="282" y2="75" stroke="#8a8f98" stroke-width="1.5" marker-end="url(#arr)"/>
+        <line x1="404" y1="75" x2="420" y2="75" stroke="#8a8f98" stroke-width="1.5" marker-end="url(#arr)"/>
+        <line x1="542" y1="75" x2="558" y2="75" stroke="#8a8f98" stroke-width="1.5" marker-end="url(#arr)"/>
+        <line x1="680" y1="75" x2="696" y2="75" stroke="#8a8f98" stroke-width="1.5" marker-end="url(#arr)"/>
+        <line x1="818" y1="75" x2="834" y2="75" stroke="#8a8f98" stroke-width="1.5" marker-end="url(#arr)"/>
+        <line x1="956" y1="75" x2="972" y2="75" stroke="#8a8f98" stroke-width="1.5" marker-end="url(#arr)"/>
+
+        <!-- 命中即返回 标注 -->
+        <text x="345" y="132" text-anchor="middle" font-size="11.5" fill="#3b5a22">命中 → 直接返回</text>
+        <text x="483" y="132" text-anchor="middle" font-size="11.5" fill="#2f5680">命中 → 回填 L1 再返回</text>
+        <text x="621" y="132" text-anchor="middle" font-size="11.5" fill="#5a4580">没有 → 直接拒绝</text>
+        <text x="759" y="132" text-anchor="middle" font-size="11.5" fill="#5a4580">有 → 直接拒绝</text>
+        <text x="897" y="132" text-anchor="middle" font-size="11.5" fill="#7c5f22">一个查库，其余等锁</text>
+        <text x="1035" y="132" text-anchor="middle" font-size="11.5" fill="#5c6674">查不到 → 写空值</text>
+
+        <!-- 底部回填与广播 -->
+        <path d="M1035 160 L1035 190 L345 190 L345 160" fill="none" stroke="#a9c98a" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+        <text x="690" y="184" text-anchor="middle" font-size="11.5" fill="#5c7a45">回填：写 Redis（TTL = 到 endTime）→ 本地 Caffeine</text>
+
+        <text x="560" y="232" text-anchor="middle" font-size="12" fill="#8a8f98">越靠左：越便宜（不碰网络、不碰库）· 越靠右：越重</text>
+      </svg>
+    </div>
+    <div class="principles">
+      <div class="principle"><b>命中即返回</b><span>每层命中就结束，不往下走；所以热数据几乎不会碰数据库。</span></div>
+      <div class="principle"><b>失手有兜底</b><span>不存在的靠布隆 + 空值，并发的靠重入锁 + 双检，缺失的靠回填。</span></div>
+      <div class="principle"><b>写后删、不写回</b><span>改数据时只删缓存（本机 + Redis + 广播），不直接更新缓存。</span></div>
+    </div>
+  </section>
+
+  <!-- ===================== 1 击穿 ===================== -->
+  <section class="panel" id="s2">
+    <h2>1 · 缓存击穿（上 + 下）</h2>
+    <p class="lead">热 key 过期的瞬间，大量请求同时发现缓存没了、一起回源 → 数据库被瞬间扫一遍。</p>
+
+    <div class="two">
+      <div class="card">
+        <h4>上篇：互斥锁（重建锁）</h4>
+        <ul>
+          <li>没命中 → 先抢 <b>按 id 的锁</b>；抢到的人双检查库回写；没抢到的睡眠重试 / 等锁。</li>
+          <li>效果：<b>1000 个请求查库 → 1 个</b>。</li>
+          <li>代价：等锁占线程；锁过期/误删要靠实现保证。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>下篇：逻辑过期</h4>
+        <ul>
+          <li>key <b>不设 TTL</b>，value 里带 <code>expireTime</code>。</li>
+          <li>过期后：抢到重建锁的人<b>丢线程池</b>去查库；<b>所有人立刻拿旧值返回</b>。</li>
+          <li>代价：弱一致、必须预热、内存不释放、重建失败沉淀旧值。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>对比项</th><th>互斥锁</th><th>逻辑过期</th></tr></thead>
+        <tbody>
+          <tr><td>请求是否等待</td><td>等</td><td>不等（拿旧值）</td></tr>
+          <tr><td>一致性</td><td>强（重建完才返回）</td><td>弱（窗口内读旧）</td></tr>
+          <tr><td>冷启动 / 首次访问</td><td>自动重建</td><td>必须预热，没预热 = 空</td></tr>
+          <tr><td>内存回收</td><td>TTL 自动</td><td>key 永久，需手动清理</td></tr>
+          <tr><td>项目里的位置</td><td>✅ <span class="pill-ok">线上在用</span> <code>ShopServiceImpl.queryByIdV4</code>、<code>SeckillVoucherServiceImpl.queryByVoucherId</code></td><td><span class="pill-no">仅教学版</span> <code>CacheClient.queryWithLogicalExpire</code> + <code>queryByIdV3</code>，注释掉未调用</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="note"><b>项目实际的重建锁：</b>Redisson 可重入锁（Hash 里记「谁持有 + 重入次数」，Lua 原子、看门狗续期），锁名带 id：<code>LOCK_SHOP_KEY + id</code> / <code>LOCK_SECKILL_VOUCHER_KEY + id</code>。库里还有第三处：<code>loadVoucherStock</code> 用 <code>LOCK_SECKILL_VOUCHER_STOCK_KEY</code> 防止「库存 key 缺失时并发回填」。</div>
+  </section>
+
+  <!-- ===================== 2 穿透 ===================== -->
+  <section class="panel" id="s3">
+    <h2>2 · 缓存穿透</h2>
+    <p class="lead">查一个数据库里根本不存在的 id：缓存没有 → 查库 → 库里也没有 → 什么也不写 → 下次再来，每次都打到库。</p>
+
+    <div class="two">
+      <div class="card">
+        <h4>布隆过滤器（挡在查库之前）</h4>
+        <ul>
+          <li>位数组 + k 个哈希；「说没有」<b>100% 可信</b>，可用于直接拒绝。</li>
+          <li>「说有」有误判（本项目 1%）；误判的交给空值缓存。</li>
+          <li>只增不删；能省数据库，<b>但不省 Redis</b>（它存在 Redis 里）。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>空值缓存（布隆漏网的兜底）</h4>
+        <ul>
+          <li>查库为空 → 写一个 <b>独立 key</b>：<code>cache:shop_null:{id}</code> / <code>seckill:voucher_null:{id}</code>。</li>
+          <li>值是 <code>"这是一个空值"</code>；TTL <b>2 分钟</b>（<code>CACHE_NULL_TTL=2</code>）。</li>
+          <li>只用于存在性判断（<code>hasKey</code>），不续期。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>参数</th><th>店铺</th><th>秒杀券</th></tr></thead>
+        <tbody>
+          <tr><td>布隆名 / 预期 / 误判率</td><td><code>shop-id-bloom</code> · 50000 · 1%</td><td><code>voucher-id-bloom</code> · 100000 · 1%</td></tr>
+          <tr><td>实际 Redis key</td><td colspan="2">带环境前缀（<code>starstage-</code>），<b>多实例共享一份</b></td></tr>
+          <tr><td>谁往里灌</td><td>启动 <code>BloomFilterDataInit</code> 全量 + 新建店铺时 add</td><td>启动全量 + 创建券时 add</td></tr>
+          <tr><td>何时查它</td><td colspan="2">Redis 没命中之后才问：顺序是 <b>Caffeine → Redis → 布隆 → 空值 → 锁 → 库</b></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ===================== 3 多级缓存 ===================== -->
+  <section class="panel" id="s4">
+    <h2>3 · 多级缓存（V1 → V2 → V1 叠起来）</h2>
+    <p class="lead">L1 放在 JVM 内存里（Caffeine），L2 是共享 Redis，L3 是 MySQL。为什么：<b>每多一层，能接的量高一级，价格也低一级。</b></p>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>层</th><th>本项目</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td>L0 浏览器/CDN</td><td><span class="pill-no">无</span></td><td>接口直连</td></tr>
+          <tr><td>L1 JVM 本地</td><td><span class="pill-ok">有</span> · 仅秒杀券</td><td><code>SeckillVoucherLocalCache</code>（Caffeine），<b>店铺没有</b></td></tr>
+          <tr><td>L2 Redis</td><td><span class="pill-ok">有</span></td><td>店铺、秒杀券、库存、空值……</td></tr>
+          <tr><td>L3 MySQL</td><td><span class="pill-ok">有</span></td><td>2 库 × 2 表</td></tr>
+          <tr><td>旁路 布隆</td><td><span class="pill-ok">有</span></td><td>在 Redis 里</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Caffeine 本地缓存的关键设定</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>设定</th><th>值</th><th>为什么</th></tr></thead>
+        <tbody>
+          <tr><td>maximumSize</td><td><b>10000</b></td><td>内存上限；满了按 W-TinyLFU 淘汰（留热淘冷）</td></tr>
+          <tr><td>过期（expireAfter）</td><td><b>now → value.endTime</b> 的秒数（缺省 60s，最小 1s）</td><td>复用业务时间：券结束即清，不用另拍 TTL</td></tr>
+          <tr><td>update / read 后</td><td>保持原剩余时长，<b>不续期</b></td><td>防「越热越不过期」；过期对齐券结束</td></tr>
+          <tr><td>key</td><td>Redis 相对键（<code>seckill:voucher:{id}</code>）</td><td>和 L2 同名同命，排查能对上</td></tr>
+          <tr><td>写入来源</td><td>仅两处：Redis 命中后回填、查库重建后写入</td><td>别的地方不会乱写本地</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="two" style="margin-top:12px">
+      <div class="card good">
+        <h4>能进 L1 的</h4>
+        <ul><li>读极多、写极少、能容忍秒级旧值</li><li>例：秒杀券详情、店铺详情（可做但项目没做）、分类/配置</li></ul>
+      </div>
+      <div class="card warnb">
+        <h4>绝不能进 L1 的（必须留 Redis）</h4>
+        <ul><li>库存（Lua 原子减）、已购集合（一人一单）、accessToken、限流计数、订单状态</li><li>原因：每个 JVM 各一份，没法原子、没法"看到同一份"</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 4 一致性 ===================== -->
+  <section class="panel" id="s5">
+    <h2>4 · 多级缓存的一致性</h2>
+    <p class="lead">做法一句话：<b>不「更新缓存」，而是「通知所有实例删缓存」</b>（Cache Aside + 广播失效 + 读写锁串行）。</p>
+
+    <div class="two">
+      <div class="card">
+        <h4>写侧（改券 / 改库存的那一台，假设是 A）</h4>
+        <ol class="steps">
+          <li>拿 <b>写锁</b>：<code>@ServiceLock(Write, voucherId)</code></li>
+          <li>改数据库（<code>tb_voucher</code> / <code>tb_seckill_voucher</code>）</li>
+          <li>删 <b>A 自己的 Caffeine</b></li>
+          <li>删 <b>Redis 三个 key</b>（详情 / 库存 / 空值）</li>
+          <li>发 <b>Kafka 失效消息</b>（<code>{voucherId, reason}</code>），失败重试 3 次（200→400→800ms）→ 进 <code>.DLQ</code></li>
+        </ol>
+      </div>
+      <div class="card">
+        <h4>收侧（A、B、C 每台都有一个消费者）</h4>
+        <ol class="steps">
+          <li>消费组名带 <code>random.uuid</code> → <b>每台都收到（广播，不是分摊）</b></li>
+          <li>手动 ack；<code>doConsume</code> 里用 <code>AopContext.currentProxy()</code> 调 <code>delCache</code>（否则 <code>@ServiceLock</code> 因同类自调用失效）</li>
+          <li><code>delCache</code> 拿 <b>同一把写锁</b> → 删自己的 Caffeine + 删 Redis 三个 key（幂等）</li>
+          <li>DLQ 消费者只打 AUDIT 日志 + 计数，<b>不重放</b></li>
+        </ol>
+      </div>
+    </div>
+
+    <h3>为什么这套能防住「读旧写回」的竞态</h3>
+    <div class="note">读券查询方法持 <b>读锁</b>，改券与 <code>delCache</code> 持 <b>写锁</b>；读读不互斥、读写互斥、写写互斥。同券的「读缓存 / 改库 / 删缓存」被串行化。再加上重建侧的 Redisson 重入锁 + 双检，整条路是：<b>删（幂等） → 下次读时重建 → 锁内只一人查库 → 全员回填</b>。</div>
+
+    <h3>一致性有四档，项目只做到第二档</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>档位</th><th>做法</th><th>本项目</th></tr></thead>
+        <tbody>
+          <tr><td>强一致</td><td>每次读库 / 事务 / 读写全串行</td><td>只有库存（Lua 原子 + 对账），不是缓存一致</td></tr>
+          <tr><td>最终一致</td><td>删缓存 + 广播 + 重试 + 死信</td><td><span class="pill-ok">在</span> 券详情（窗口毫秒~秒级）</td></tr>
+          <tr><td>弱一致</td><td>TTL 过期 / 逻辑过期 / 双写 best-effort</td><td>用户等级集合、关注、点赞</td></tr>
+          <tr><td>没做</td><td>延迟双删、版本号、binlog 订阅（Canal）、定时全量校对</td><td><span class="pill-no">均无</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="okbox"><b>店铺详情为什么不用广播：</b>它没有本地缓存（只有 Redis 一份），改库后删掉那个 Redis key 即对所有实例生效，不存在「N 台机器各留一份」的问题。</div>
+  </section>
+
+  <!-- ===================== 5 真相与缺口 ===================== -->
+  <section class="panel" id="s6">
+    <h2>5 · 项目真相与缺口（被问到时候要能说出来）</h2>
+    <p class="lead">面试喜欢问「这套方案有什么代价」——下面这些是代码里看得到的。</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>点</th><th>事实</th><th>后果 / 建议</th></tr></thead>
+        <tbody>
+          <tr><td>启动清缓存</td><td><code>DelCacheDataInit</code> 启动时删 Redis 里券详情、<b>库存、已购集合</b>、流水、订阅、店铺……</td><td>多实例滚动发版时，新实例会把正在服务的 Redis 库存/已购删掉；下一次秒杀 <code>loadVoucherStock</code> 用库里的 stock 回填 → 可能把在途扣减「补回来」→ <b>超卖风险</b>。线上要改成只清本地 / 或加开关</td></tr>
+          <tr><td>死信不重放</td><td>发送失败 3 次进 <code>.DLQ</code>；DLQ 消费者只记日志与计数</td><td>某些实例的本地缓存可能一直是旧值，需要人工或补一段重放</td></tr>
+          <tr><td>命中率不可见</td><td>Caffeine 没开 <code>recordStats</code>；prometheus 里无 L1 指标</td><td>只能拿 Redis <code>INFO commandstats</code> 反推；想看命中率要补 stats + Micrometer</td></tr>
+          <tr><td>没有雪崩防线</td><td>TTL = 到 <code>endTime</code>；同批券「同一秒」全部过期（B1 + Redis 一起失效）</td><td>锁只能让「每张券」只查一次库，管不了「几千张券同时查库」；没做随机 TTL / 错峰 / 定时续期</td></tr>
+          <tr><td>店铺没本地缓存</td><td>只有 Redis + 空值 + 锁</td><td>正常；若想加，要一并做广播失效</td></tr>
+          <tr><td>店铺改完漏删空值 key</td><td><code>update</code> 只删 <code>cache:shop:{id}</code>，没删 <code>cache:shop_null:{id}</code></td><td>若之前被写成空值，2 分钟内仍被判不存在</td></tr>
+          <tr><td>逻辑过期未上线</td><td>只在教学版 <code>CacheClient.queryWithLogicalExpire</code> / <code>queryByIdV3</code></td><td>讲「逻辑过期」按原理讲，别说项目在用</td></tr>
+          <tr><td>等级 / 关注 / 点赞 是双写</td><td>先改库成功再动 Redis 集合（best-effort），没有广播</td><td>失败只有日志；一致性最弱</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ===================== 6 怎么验证 ===================== -->
+  <section class="panel" id="s7">
+    <h2>6 · 怎么验证它真的生效（动手清单）</h2>
+    <p class="lead">不看代码、看证据：Redis 的计数 + 两个实例 + 关掉 Kafka。</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>验证</th><th>做法</th><th>看到什么算通过</th></tr></thead>
+        <tbody>
+          <tr><td>L1 命中</td><td>压 <code>POST /voucher/get</code>（body: <code>{"voucherId":8}</code>）同一张券 1 万次；前后各看一次 Redis <code>INFO commandstats</code> 的 <code>cmdstat_get</code></td><td><code>get</code> 只涨了几十~几百次（不是 1 万次）</td></tr>
+          <tr><td>失效广播</td><td>起两个实例（8085 / 8086），都查过券 → 调 <code>POST /voucher/update/seckill</code> 改 title → 两台再查</td><td>两台都立刻看到新 title</td></tr>
+          <tr><td>反证</td><td>停 Kafka 再改一次券</td><td>日志出现重试 → 进 <code>.DLQ</code>；没被通知到的实例仍是旧值</td></tr>
+          <tr><td>穿透防护</td><td>拿一个不存在的 id 反复查</td><td>只有布隆 + 空值 key 的 Redis 访问；MySQL 的查询计数不涨</td></tr>
+          <tr><td>击穿防护</td><td>删掉券 8 的 Redis key，同时并发 200 个查券</td><td>重建只发生一次（锁让其余请求等 + 双检命中）</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>可能用到的命令</h3>
+<pre># Redis 看命令计数（压测前后对比）
+redis-cli INFO commandstats | grep -E "cmdstat_get|cmdstat_eval"
+
+# 查券详情
+curl -X POST http://127.0.0.1:8085/voucher/get -H "Content-Type: application/json" -d "{\"voucherId\":8}"
+
+# 看指标（失效发送/消费计数）
+curl http://127.0.0.1:8085/actuator/prometheus | grep seckill_invalidation</pre>
+  </section>
+
+  <!-- ===================== 7 一页速记 ===================== -->
+  <section class="panel" id="s8">
+    <h2>7 · 一页速记（合上书能背出来的版本）</h2>
+    <ol class="steps">
+      <li><b>击穿</b>：热 key 过期瞬间并发回源。互斥锁 = 一个查库其他人等；逻辑过期 = 永不删、旧值先返、后台换新。</li>
+      <li><b>穿透</b>：查不存在的 id。布隆（「没有」一定准、「有」有 1% 误判）+ 2 分钟空值 key（独立 key，<code>hasKey</code> 判定）。</li>
+      <li><b>多级缓存</b>：Caffeine（1 万条、TTL 到券结束、读不续期）→ Redis → MySQL；<b>只放券详情，不放库存</b>。</li>
+      <li><b>一致性</b>：改库 → 删自己 + 删 Redis → Kafka 广播（每实例 random 组，全收到）→ 各实例拿写锁删自己的；读写锁把同券读/改串行。</li>
+      <li><b>真相</b>：最终一致不是保证一致（DLQ 不重放）；启动清缓存是多实例隐患；L1 命中率看不到；雪崩没做。</li>
+    </ol>
+    <div class="note"><b>一句话口径：</b>「用布隆 + 空值挡穿透，用重入锁/逻辑过期挡击穿，用本地 + Redis 多级缓存提高读吞吐，用删缓存 + Kafka 广播 + 分布式读写锁保证最终一致；库存这类强一致数据不进本地缓存，走 Lua 原子 + 对账兜底。」</div>
+  </section>
+
+  <div class="foot">整理自 starstage-ticketing 项目代码与课程目录 1–5 节 · 生成于 2026-12-27</div>
+</div>
+</body>
+</html>
